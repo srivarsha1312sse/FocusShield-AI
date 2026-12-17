@@ -1,0 +1,68 @@
+name: FocusShield AI Automated QA Suite
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  backend-and-web-qa:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: focus_shield_backend/package-lock.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Backend & Test Dependencies
+        run: |
+          cd focus_shield_backend && npm ci
+          cd ../focus_shield_ai && pip install -r requirements.txt
+          cd ../FocusShield_Tests && pip install -r requirements.txt
+
+      - name: Syntax & Static Checks
+        run: |
+          node --check focus_shield_backend/src/server.js
+          node --check focus_shield_web/app.js
+          node --check focus_shield_extension/background.js
+          node --check focus_shield_extension/content.js
+          node --check focus_shield_extension/popup.js
+          python -m py_compile focus_shield_ai/app.py
+
+      - name: Start Services & Run Non-LLM E2E / Security / Performance Smoke
+        env:
+          PORT: 5000
+          NODE_ENV: test
+          JWT_SECRET: ci_ephemeral_test_secret_change_in_prod
+          JWT_EXPIRE: 1d
+          GROQ_API_KEY: ci_dummy_key
+          GROQ_MODEL: openai/gpt-oss-20b
+        run: |
+          python focus_shield_ai/app.py &
+          (cd focus_shield_backend && node src/server.js) &
+          (cd focus_shield_web && python -m http.server 3000) &
+          sleep 4
+          python FocusShield_Tests/test_security.py
+          python FocusShield_Tests/test_load_performance.py
+
+      - name: Upload Test Logs & Reports Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: focusshield-qa-artifacts
+          path: |
+            FocusShield_Tests/logs/
+            FocusShield_Tests/screenshots/
+            FocusShield_AI_Testing_Reports/

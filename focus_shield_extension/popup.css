@@ -1,0 +1,372 @@
+/* ==========================================================================
+   Focus Shield Extension - CSS Stylesheet
+   ========================================================================== */
+
+:root {
+    --bg-base: #060913;
+    --bg-surface: rgba(16, 22, 40, 0.6);
+    --bg-card: rgba(13, 19, 36, 0.8);
+    --border-color: rgba(255, 255, 255, 0.08);
+    --border-hover: rgba(255, 255, 255, 0.16);
+    
+    --accent-flow: #00f5ff;
+    --accent-glow-flow: rgba(0, 245, 255, 0.35);
+    
+    --accent-purple: #a155ff;
+    --accent-glow-purple: rgba(161, 85, 255, 0.35);
+    
+    --accent-danger: #ff4e79;
+    --accent-glow-danger: rgba(255, 78, 121, 0.35);
+
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    
+    --font-heading: 'Outfit', sans-serif;
+    --font-body: 'Plus Jakarta Sans', sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-body);
+    width: 340px;
+    height: 480px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.popup-container {
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    gap: 16px;
+    position: relative;
+    background: radial-gradient(circle at top left, rgba(161, 85, 255, 0.08), transparent 70%),
+                radial-gradient(circle at bottom right, rgba(0, 245, 255, 0.08), transparent 70%);
+}
+
+/* Header */
+.popup-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 12px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.brand-logo {
+    color: var(--accent-purple);
+    font-size: 1.25rem;
+    text-shadow: 0 0 10px var(--accent-glow-purple);
+}
+
+.brand h1 {
+    font-family: var(--font-heading);
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+.version {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+/* Status Panel */
+.status-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.status-indicator-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.status-glow {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    transition: all 0.3s ease;
+}
+
+.status-glow.active {
+    background-color: var(--accent-flow);
+    box-shadow: 0 0 12px 4px var(--accent-glow-flow);
+    animation: pulse 1.8s infinite alternate ease-in-out;
+}
+
+.status-glow.inactive {
+    background-color: var(--text-muted);
+    box-shadow: none;
+}
+
+@keyframes pulse {
+    0% { transform: scale(0.9); opacity: 0.7; }
+    100% { transform: scale(1.1); opacity: 1; }
+}
+
+.status-text {
+    flex: 1;
+}
+
+.badge {
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    letter-spacing: 0.05em;
+    display: inline-block;
+    margin-bottom: 4px;
+}
+
+.badge.active {
+    background: rgba(0, 245, 255, 0.12);
+    color: var(--accent-flow);
+    border: 1px solid rgba(0, 245, 255, 0.2);
+}
+
+.badge.inactive {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+}
+
+.status-text h2 {
+    font-family: var(--font-heading);
+    font-size: 1.05rem;
+    font-weight: 600;
+}
+
+/* Switch Toggle Row */
+.switch-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid rgba(255, 255, 255, 0.03);
+    padding-top: 10px;
+}
+
+.toggle-label {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    font-weight: 500;
+}
+
+/* Toggle switch base */
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+}
+
+.switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(255, 255, 255, 0.1);
+    transition: .3s;
+    border: 1px solid var(--border-color);
+}
+
+.slider:before {
+    position: absolute;
+    content: "";
+    height: 16px;
+    width: 16px;
+    left: 3px;
+    bottom: 3px;
+    background-color: var(--text-secondary);
+    transition: .3s;
+}
+
+input:checked + .slider {
+    background-color: rgba(0, 245, 255, 0.2);
+    border-color: var(--accent-flow);
+}
+
+input:checked + .slider:before {
+    transform: translateX(20px);
+    background-color: var(--accent-flow);
+    box-shadow: 0 0 8px var(--accent-glow-flow);
+}
+
+.slider.round {
+    border-radius: 34px;
+}
+
+.slider.round:before {
+    border-radius: 50%;
+}
+
+/* Blocklist Section */
+.blocklist-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow: hidden;
+}
+
+.blocklist-section h3 {
+    font-family: var(--font-heading);
+    font-size: 0.9rem;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.add-form {
+    display: flex;
+    gap: 8px;
+}
+
+.add-form input {
+    flex: 1;
+    background: rgba(0, 0, 0, 0.25);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    color: var(--text-primary);
+    padding: 8px 12px;
+    font-size: 0.85rem;
+    outline: none;
+    font-family: var(--font-body);
+}
+
+.add-form input:focus {
+    border-color: var(--accent-purple);
+}
+
+.add-form button {
+    background: var(--accent-purple);
+    color: var(--text-primary);
+    width: 34px;
+    border-radius: 8px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 0.85rem;
+}
+
+.add-form button:hover {
+    transform: scale(1.03);
+    box-shadow: 0 0 8px var(--accent-glow-purple);
+}
+
+/* Domains Container list */
+.domains-container {
+    flex: 1;
+    overflow-y: auto;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: rgba(0, 0, 0, 0.15);
+    padding: 8px;
+}
+
+#domains-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.domain-item {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 6px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.82rem;
+    transition: all 0.2s ease;
+}
+
+.domain-item:hover {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: var(--border-hover);
+}
+
+.btn-delete {
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    cursor: pointer;
+    padding: 2px;
+}
+
+.btn-delete:hover {
+    color: var(--accent-danger);
+}
+
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    padding: 20px;
+    text-align: center;
+    color: var(--text-muted);
+    gap: 8px;
+}
+
+.empty-state i {
+    font-size: 1.5rem;
+}
+
+.empty-state p {
+    font-size: 0.72rem;
+    line-height: 1.4;
+}
+
+/* Footer styling */
+.popup-footer {
+    border-top: 1px solid var(--border-color);
+    padding-top: 10px;
+    text-align: center;
+}
+
+.popup-footer p {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.popup-footer i {
+    color: var(--accent-flow);
+}

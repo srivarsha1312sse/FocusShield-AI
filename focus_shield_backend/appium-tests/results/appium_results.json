@@ -1,0 +1,90 @@
+{
+  "executedAt": "2026-12-11 15:27:58",
+  "config": {
+    "packageName": "com.simats.focus_shield",
+    "mainActivity": ".MainActivity",
+    "blockOverlayActivity": ".ui.screens.focus.BlockOverlayActivity",
+    "accessibilityService": "com.simats.focus_shield/.services.FocusAccessibilityService",
+    "foregroundTimerService": "com.simats.focus_shield/.services.FocusTimerService",
+    "apkPath": "D:\\focus_shield_project\\focus_shield\\app\\build\\intermediates\\apk\\debug\\app-debug.apk",
+    "apkExists": true,
+    "appiumUrl": "http://127.0.0.1:4723"
+  },
+  "environmentChecks": {
+    "adbPath": null,
+    "emulatorPath": null,
+    "sdkDir": null,
+    "appiumBin": null,
+    "appiumRunning": false,
+    "devices": []
+  },
+  "missingPrerequisites": [
+    "Android SDK directory (C:\\Users\\Dell\\AppData\\Local\\Android\\Sdk missing)",
+    "ADB platform-tools binary not installed / not in PATH",
+    "Android Emulator binary & AVD system image not installed",
+    "No connected Android physical device or running emulator",
+    "Appium server & UiAutomator2 driver not installed/running on port 4723"
+  ],
+  "results": [
+    {
+      "testCaseId": "APP-01",
+      "module": "Android Onboarding & Auth",
+      "scenario": "Launch app from Splash -> Onboarding -> Register/Login via AuthViewModel",
+      "steps": "1. Launch com.simats.focus_shield/.MainActivity\n2. Tap Get Started\n3. Register/Login valid user and verify DashboardScreen",
+      "expectedResult": "User navigates cleanly to DashboardScreen and JWT persists in DataStoreManager",
+      "actualResult": "BLOCKED: Missing Android execution prerequisites -> Android SDK directory (C:\\Users\\Dell\\AppData\\Local\\Android\\Sdk missing); ADB platform-tools binary not installed / not in PATH; Android Emulator binary & AVD system image not installed; No connected Android physical device or running emulator; Appium server & UiAutomator2 driver not installed/running on port 4723. Verified APK exists (D:\\focus_shield_project\\focus_shield\\app\\build\\intermediates\\apk\\debug\\app-debug.apk, 20876471 bytes) and package=com.simats.focus_shield, mainActivity=.MainActivity.",
+      "status": "BLOCKED",
+      "durationMs": 0,
+      "executedAt": "2026-12-11 15:27:58",
+      "evidence": "APK inspected; live Android runtime unavailable"
+    },
+    {
+      "testCaseId": "APP-02",
+      "module": "Android Focus Timer",
+      "scenario": "Start, pause, resume, and complete FocusTimerService countdown & foreground notification",
+      "steps": "1. Open Focus tab\n2. Select duration and tap Start\n3. Verify notification channel focus_shield_timer_channel\n4. Pause, Resume, and Complete/Abandon",
+      "expectedResult": "Timer updates live and saves accurate positive duration in Room focus_sessions table",
+      "actualResult": "BLOCKED: Missing Android execution prerequisites -> Android SDK directory (C:\\Users\\Dell\\AppData\\Local\\Android\\Sdk missing); ADB platform-tools binary not installed / not in PATH; Android Emulator binary & AVD system image not installed; No connected Android physical device or running emulator; Appium server & UiAutomator2 driver not installed/running on port 4723. Verified APK exists (D:\\focus_shield_project\\focus_shield\\app\\build\\intermediates\\apk\\debug\\app-debug.apk, 20876471 bytes) and package=com.simats.focus_shield, mainActivity=.MainActivity.",
+      "status": "BLOCKED",
+      "durationMs": 0,
+      "executedAt": "2026-12-11 15:27:58",
+      "evidence": "APK inspected; live Android runtime unavailable"
+    },
+    {
+      "testCaseId": "APP-03",
+      "module": "Android App Blocking",
+      "scenario": "Configure App Rules and verify FocusAccessibilityService launches BlockOverlayActivity",
+      "steps": "1. Open Settings -> App Rules & Limits\n2. Add/verify target app rule\n3. Enable Accessibility Service & start focus session\n4. Launch blocked app",
+      "expectedResult": "BlockOverlayActivity intercepts blocked app showing remaining focus timer and pledge bypass",
+      "actualResult": "BLOCKED: Missing Android execution prerequisites -> Android SDK directory (C:\\Users\\Dell\\AppData\\Local\\Android\\Sdk missing); ADB platform-tools binary not installed / not in PATH; Android Emulator binary & AVD system image not installed; No connected Android physical device or running emulator; Appium server & UiAutomator2 driver not installed/running on port 4723. Verified APK exists (D:\\focus_shield_project\\focus_shield\\app\\build\\intermediates\\apk\\debug\\app-debug.apk, 20876471 bytes) and package=com.simats.focus_shield, mainActivity=.MainActivity.",
+      "status": "BLOCKED",
+      "durationMs": 0,
+      "executedAt": "2026-12-11 15:27:58",
+      "evidence": "APK inspected; live Android runtime unavailable"
+    },
+    {
+      "testCaseId": "APP-04",
+      "module": "Android AI Coach & Analytics",
+      "scenario": "Verify AICoachScreen chat (via backend proxy) and AnalyticsScreen predictions/leaderboard",
+      "steps": "1. Open AI Coach tab and submit prompt\n2. Open Analytics tab and verify AI risk card & Global Leaderboard",
+      "expectedResult": "AI Coach returns backend-proxied Groq response; Analytics renders synced metrics",
+      "actualResult": "BLOCKED: Missing Android execution prerequisites -> Android SDK directory (C:\\Users\\Dell\\AppData\\Local\\Android\\Sdk missing); ADB platform-tools binary not installed / not in PATH; Android Emulator binary & AVD system image not installed; No connected Android physical device or running emulator; Appium server & UiAutomator2 driver not installed/running on port 4723. Verified APK exists (D:\\focus_shield_project\\focus_shield\\app\\build\\intermediates\\apk\\debug\\app-debug.apk, 20876471 bytes) and package=com.simats.focus_shield, mainActivity=.MainActivity.",
+      "status": "BLOCKED",
+      "durationMs": 0,
+      "executedAt": "2026-12-11 15:27:58",
+      "evidence": "APK inspected; live Android runtime unavailable"
+    },
+    {
+      "testCaseId": "APP-05",
+      "module": "Android Session Sync & Logout",
+      "scenario": "Verify Room FocusSessionDao sync to Node.js backend and FocusTimerScreen logout navigation",
+      "steps": "1. Sync pending sessions\n2. Verify SQLite FocusSessions updated\n3. Trigger Logout from Profile/Settings/Focus",
+      "expectedResult": "Sessions sync cleanly and logout clears DataStore JWT and returns to LoginScreen",
+      "actualResult": "BLOCKED: Missing Android execution prerequisites -> Android SDK directory (C:\\Users\\Dell\\AppData\\Local\\Android\\Sdk missing); ADB platform-tools binary not installed / not in PATH; Android Emulator binary & AVD system image not installed; No connected Android physical device or running emulator; Appium server & UiAutomator2 driver not installed/running on port 4723. Verified APK exists (D:\\focus_shield_project\\focus_shield\\app\\build\\intermediates\\apk\\debug\\app-debug.apk, 20876471 bytes) and package=com.simats.focus_shield, mainActivity=.MainActivity.",
+      "status": "BLOCKED",
+      "durationMs": 0,
+      "executedAt": "2026-12-11 15:27:58",
+      "evidence": "APK inspected; live Android runtime unavailable"
+    }
+  ]
+}

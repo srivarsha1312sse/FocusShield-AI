@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Shield - Live AI Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for beautiful analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Socket.IO client -->
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <link rel="stylesheet" href="style.css?v=5">
+</head>
+<body>
+    <!-- Background Glow Blobs for Futuristic Aesthetic -->
+    <div class="glow-blob blob-1"></div>
+    <div class="glow-blob blob-2"></div>
+    <div class="glow-blob blob-3"></div>
+
+    <!-- MAIN APP CONTAINER -->
+    <div id="app-container">
+
+        <!-- AUTHENTICATION SCREEN -->
+        <section id="auth-screen" class="active">
+            <div class="auth-card">
+                <div class="auth-header">
+                    <div class="brand">
+                        <div class="brand-logo"><i class="fa-solid fa-shield-halved"></i></div>
+                        <h1>Focus Shield</h1>
+                    </div>
+                    <p class="subtitle">AI-Powered Cognitive Shielding & Flow Tracking</p>
+                </div>
+                
+                <!-- Tab Controls -->
+                <div class="auth-tabs">
+                    <button id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Log In</button>
+                    <button id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Sign Up</button>
+                </div>
+
+                <!-- Alert Message -->
+                <div id="auth-alert" class="alert hidden"></div>
+
+                <!-- Login Form -->
+                <form id="login-form" onsubmit="handleLogin(event)">
+                    <div class="input-group">
+                        <label for="login-email"><i class="fa-regular fa-envelope"></i> Email Address</label>
+                        <input type="email" id="login-email" required placeholder="name@domain.com">
+                    </div>
+                    <div class="input-group">
+                        <label for="login-password"><i class="fa-solid fa-lock"></i> Password</label>
+                        <input type="password" id="login-password" required placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn-primary auth-submit">
+                        <span>Log In</span> <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </form>
+
+                <!-- Register Form -->
+                <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+                    <div class="input-group">
+                        <label for="register-name"><i class="fa-regular fa-user"></i> Full Name</label>
+                        <input type="text" id="register-name" required placeholder="Alex Mercer">
+                    </div>
+                    <div class="input-group">
+                        <label for="register-email"><i class="fa-regular fa-envelope"></i> Email Address</label>
+                        <input type="email" id="register-email" required placeholder="name@domain.com">
+                    </div>
+                    <div class="input-group">
+                        <label for="register-password"><i class="fa-solid fa-lock"></i> Password (min. 6 characters)</label>
+                        <input type="password" id="register-password" required minlength="6" placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="btn-primary auth-submit">
+                        <span>Create Account</span> <i class="fa-solid fa-user-plus"></i>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- DASHBOARD & MAIN WORKSPACE SCREEN -->
+        <section id="dashboard-screen" class="hidden">
+            <!-- Navigation Sidebar / Navbar -->
+            <header class="main-header">
+                <div class="brand">
+                    <div class="brand-logo small"><i class="fa-solid fa-shield-halved"></i></div>
+                    <h2>Focus Shield <span class="badge">Web</span></h2>
+                </div>
+                <nav class="main-nav">
+                    <button class="nav-link active" data-tab="tab-dashboard" onclick="switchTab('tab-dashboard')">
+                        <i class="fa-solid fa-gauge-high"></i> Dashboard
+                    </button>
+                    <button class="nav-link" data-tab="tab-leaderboard" onclick="switchTab('tab-leaderboard')">
+                        <i class="fa-solid fa-trophy"></i> Leaderboard
+                    </button>
+                    <button class="nav-link" data-tab="tab-history" onclick="switchTab('tab-history')">
+                        <i class="fa-solid fa-clock-rotate-left"></i> Session History
+                    </button>
+                    <button class="nav-link" data-tab="tab-distractions" onclick="switchTab('tab-distractions')">
+                        <i class="fa-solid fa-shield-halved"></i> Manage Distractions
+                    </button>
+                </nav>
+                <div class="user-profile">
+                    <span id="user-display-name">Loading...</span>
+                    <button class="btn-logout" onclick="handleLogout()" title="Log Out"><i class="fa-solid fa-power-off"></i></button>
+                </div>
+            </header>
+
+            <main class="content-area">
+                
+                <!-- TAB 1: MAIN DASHBOARD -->
+                <div id="tab-dashboard" class="tab-pane active">
+                    <!-- Notification / Alert Bar -->
+                    <div id="app-notification" class="hidden"></div>
+
+                    <!-- Quick Metrics Grid -->
+                    <div class="metrics-grid">
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-minutes"><i class="fa-solid fa-hourglass-half"></i></div>
+                            <div class="metric-info">
+                                <h3>Total Focus</h3>
+                                <p id="metric-minutes">0m</p>
+                                <span class="metric-sub">Cumulative focused time</span>
+                            </div>
+                        </div>
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-streak"><i class="fa-solid fa-fire-flame-curved"></i></div>
+                            <div class="metric-info">
+                                <h3>Focus Streak</h3>
+                                <p id="metric-streak">0 days</p>
+                                <span class="metric-sub">Daily streak tracker</span>
+                            </div>
+                        </div>
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-distractions"><i class="fa-solid fa-circle-exclamation"></i></div>
+                            <div class="metric-info">
+                                <h3>Distractions</h3>
+                                <p id="metric-distractions">0</p>
+                                <span class="metric-sub">Shielded interruptions</span>
+                            </div>
+                        </div>
+                        <div class="metric-card glass">
+                            <div class="metric-icon val-sessions"><i class="fa-solid fa-bullseye"></i></div>
+                            <div class="metric-info">
+                                <h3>Completed</h3>
+                                <p id="metric-sessions">0</p>
+                                <span class="metric-sub">Finished focus sessions</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Primary Grid: Timer & AI analytics -->
+                    <div class="dashboard-grid">
+                        <!-- Card 1: Web Focus Timer (Interactive) -->
+                        <div class="dashboard-card glass timer-section">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-stopwatch"></i> Live Focus Timer</h3>
+                                <span id="timer-status-badge" class="badge-status idle">Idle</span>
+                            </div>
+                            <div class="timer-container">
+                                <svg class="timer-progress-ring" width="220" height="220">
+                                    <circle class="ring-bg" cx="110" cy="110" r="95"></circle>
+                                    <circle class="ring-bar" id="timer-progress-bar" cx="110" cy="110" r="95"></circle>
+                                </svg>
+                                <div class="timer-text-container">
+                                    <div id="timer-display">25:00</div>
+                                    <div id="timer-label">Session Target</div>
+                                </div>
+                            </div>
+                            
+                            <!-- Timer Configuration & Controls -->
+                            <div class="timer-settings">
+                                <div class="duration-selector">
+                                    <button class="btn-duration" onclick="setTimerDuration(15)">15m</button>
+                                    <button class="btn-duration active" onclick="setTimerDuration(25)">25m</button>
+                                    <button class="btn-duration" onclick="setTimerDuration(50)">50m</button>
+                                    <button class="btn-duration" onclick="setTimerDuration(90)">90m</button>
+                                </div>
+                            </div>
+
+                            <div class="timer-controls">
+                                <button id="btn-timer-start" class="btn-start" onclick="toggleTimer()"><i class="fa-solid fa-play"></i> Start Session</button>
+                                <button id="btn-timer-distraction" class="btn-warning hidden" onclick="logTimerDistraction()"><i class="fa-solid fa-bell"></i> Log Interruption</button>
+                                <button id="btn-timer-stop" class="btn-stop hidden" onclick="stopTimer()"><i class="fa-solid fa-square"></i> Stop</button>
+                            </div>
+                            
+                            <!-- Socket Sync Info -->
+                            <div class="socket-sync-note">
+                                <p><i class="fa-solid fa-rotate"></i> Real-time sync: Active. Running sessions on your phone will sync automatically here.</p>
+                            </div>
+                        </div>
+
+                        <!-- Card 2: AI Predictions & Relapse Risk -->
+                        <div class="dashboard-card glass analytics-section">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-brain"></i> AI Flow & Relapse Predictor</h3>
+                                <button class="btn-icon" onclick="loadAIPredictions()" title="Refresh Predictions"><i class="fa-solid fa-arrows-rotate"></i></button>
+                            </div>
+                            <div class="analytics-content">
+                                <div class="risk-gauge-container">
+                                    <div class="gauge-center">
+                                        <div id="risk-score">0%</div>
+                                        <div class="risk-label">Relapse Risk</div>
+                                    </div>
+                                    <svg class="gauge-svg" width="160" height="160">
+                                        <circle class="gauge-bg" cx="80" cy="80" r="70"></circle>
+                                        <circle class="gauge-bar" id="risk-gauge-bar" cx="80" cy="80" r="70"></circle>
+                                    </svg>
+                                </div>
+                                <div class="ai-status-summary">
+                                    <div class="ai-status-pill" id="ai-risk-status">Calculating state...</div>
+                                    <p class="ai-recommendation-text" id="ai-recommendation">Gathering data. Complete focus sessions to allow our AI engine to analyze your attention patterns.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Secondary Grid: Chart & Insights -->
+                    <div class="dashboard-grid second-row">
+                        <!-- Card 3: Weekly Chart -->
+                        <div class="dashboard-card glass chart-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-chart-line"></i> Attention & Flow Analytics</h3>
+                            </div>
+                            <div class="chart-container">
+                                <canvas id="focusChart"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Card 4: AI Insights Panel -->
+                        <div class="dashboard-card glass insights-card">
+                            <div class="card-header">
+                                <h3><i class="fa-solid fa-lightbulb"></i> Personalized AI Insights</h3>
+                                <button class="btn-icon" onclick="loadDashboardInsights()" title="Refresh Insights"><i class="fa-solid fa-arrows-rotate"></i></button>
+                            </div>
+                            <div class="insights-list" id="insights-container">
+                                <!-- Insight Item -->
+                                <div class="insight-placeholder">
+                                    <i class="fa-solid fa-arrows-spin fa-spin"></i>
+                                    <p>Consulting with AI Coach for cognitive patterns...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: LEADERBOARD -->
+                <div id="tab-leaderboard" class="tab-pane">
+                    <div class="dashboard-card glass wide-card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Global Focus Leaderboard</h2>
+                                <p class="subtitle">Focus Shield users ranked by total focus minutes</p>
+                            </div>
+                            <button class="btn-secondary" onclick="loadLeaderboard()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="leaderboard-table">
+                                <thead>
+                                    <tr>
+                                        <th>Rank</th>
+                                        <th>User Name</th>
+                                        <th>Total Focus Minutes</th>
+                                        <th>Completed Sessions</th>
+                                        <th>Status Badge</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="leaderboard-tbody">
+                                    <tr>
+                                        <td colspan="5" class="table-loading">
+                                            <i class="fa-solid fa-spinner fa-spin"></i> Loading Leaderboard Rankings...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: SESSION HISTORY -->
+                <div id="tab-history" class="tab-pane">
+                    <div class="dashboard-card glass wide-card">
+                        <div class="card-header">
+                            <div>
+                                <h2>Session History</h2>
+                                <p class="subtitle">Detailed records of all your past focus blocks</p>
+                            </div>
+                            <div class="history-controls">
+                                <div class="filter-group">
+                                    <button class="btn-filter active" onclick="filterHistory('all', this)">All</button>
+                                    <button class="btn-filter" onclick="filterHistory('completed', this)">Completed</button>
+                                    <button class="btn-filter" onclick="filterHistory('abandoned', this)">Abandoned</button>
+                                </div>
+                                <button class="btn-secondary" onclick="loadHistory()"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="history-table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Start Time</th>
+                                        <th>End Time</th>
+                                        <th>Duration (mins)</th>
+                                        <th>Distractions</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-tbody">
+                                    <tr>
+                                        <td colspan="6" class="table-loading">
+                                            <i class="fa-solid fa-spinner fa-spin"></i> Loading history...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: MANAGE DISTRACTIONS -->
+                <div id="tab-distractions" class="tab-pane">
+                    <div class="dashboard-card glass distractions-header-card">
+                        <div class="distractions-header-top">
+                            <div>
+                                <h2><i class="fa-solid fa-shield-halved"></i> Manage Distractions</h2>
+                                <p class="subtitle">Select apps and custom websites to block automatically via Chrome Extension during active focus sessions.</p>
+                            </div>
+                            <div class="distractions-summary-pills">
+                                <div class="summary-stat-pill">
+                                    <span class="stat-value" id="selected-app-count">0</span>
+                                    <span class="stat-label">Apps Selected</span>
+                                </div>
+                                <div class="summary-stat-pill secondary">
+                                    <span class="stat-value" id="total-blocklist-count">0</span>
+                                    <span class="stat-label">Total Blocked</span>
+                                </div>
+                                <span id="distractions-shield-status" class="badge-status idle">Standby</span>
+                            </div>
+                        </div>
+
+                        <div id="distractions-alert" class="alert hidden"></div>
+
+                        <div class="distractions-controls-row">
+                            <div class="distractions-search-box">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="distraction-search" placeholder="Search apps or domains (e.g., Instagram, youtube.com)..." oninput="filterDistractionApps(this.value)" autocomplete="off">
+                                <button type="button" id="btn-clear-search" class="btn-clear-search hidden" onclick="clearDistractionSearch()" title="Clear search">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+
+                            <form id="custom-website-form" class="custom-website-form" onsubmit="handleAddCustomWebsite(event)">
+                                <div class="custom-url-input-wrap">
+                                    <i class="fa-solid fa-globe"></i>
+                                    <input type="text" id="custom-website-input" placeholder="Add custom website URL (e.g., tiktok.com or https://twitch.tv)" required autocomplete="off">
+                                </div>
+                                <button type="submit" id="btn-add-custom-website" class="btn-primary">
+                                    <i class="fa-solid fa-plus"></i> Add Website
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="distractions-stack">
+                        <!-- Top: Preset Application Cards (3/4-Column Grid) -->
+                        <div class="dashboard-card glass apps-catalog-card">
+                            <div class="card-header">
+                                <div>
+                                    <h3><i class="fa-solid fa-table-cells-large"></i> Distracting Applications</h3>
+                                    <p class="subtitle-sm">Toggle any app ON to add its website to Your Blocklist, or OFF to remove it.</p>
+                                </div>
+                                <span class="apps-selected-pill" id="apps-selected-pill">0 / 11 Enabled</span>
+                            </div>
+
+                            <div id="distraction-apps-grid" class="apps-grid">
+                                <!-- App cards injected dynamically -->
+                            </div>
+
+                            <div id="apps-search-empty" class="distractions-empty hidden">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <p>No matching apps found. You can still block any site using the custom website URL input above.</p>
+                            </div>
+                        </div>
+
+                        <!-- Bottom: Your Blocklist Section -->
+                        <div class="dashboard-card glass blocklist-panel-card">
+                            <div class="card-header">
+                                <div>
+                                    <h3><i class="fa-solid fa-ban"></i> Your Blocklist</h3>
+                                    <p class="subtitle-sm">Persisted in SQLite and synchronized with Focus Shield Blocker for active focus sessions.</p>
+                                </div>
+                                <span class="blocklist-count-badge" id="your-blocklist-count">0 sites</span>
+                            </div>
+
+                            <div id="your-blocklist-list" class="your-blocklist-list">
+                                <!-- Active blocklist items injected dynamically -->
+                            </div>
+
+                            <div id="blocklist-empty-state" class="distractions-empty hidden">
+                                <i class="fa-regular fa-circle-check"></i>
+                                <p>Your blocklist is currently empty. Toggle apps ON above or add a custom website URL.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </main>
+        </section>
+
+        <!-- FLOATING AI COACH CHAT MODULE -->
+        <div id="ai-coach-chat" class="collapsed hidden">
+            <!-- Chat Header -->
+            <div class="chat-header" onclick="toggleChat()">
+                <div class="chat-title">
+                    <div class="coach-avatar"><i class="fa-solid fa-brain"></i></div>
+                    <div>
+                        <h4>AI Coach</h4>
+                        <span class="chat-status"><i class="fa-solid fa-circle"></i> Online</span>
+                    </div>
+                </div>
+                <div class="chat-controls-header">
+                    <i class="fa-solid fa-chevron-up toggle-chat-icon"></i>
+                </div>
+            </div>
+
+            <!-- Chat Content Body -->
+            <div class="chat-body">
+                <div class="chat-messages" id="chat-messages-container">
+                    <div class="message system">
+                        <div class="msg-bubble">
+                            Welcome! I'm your Focus Shield AI Coach. Ask me how to optimize your attention span, handle digital distractions, or review your focus metrics.
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Chat Input area -->
+                <form class="chat-input-area" onsubmit="sendChatMessage(event)">
+                    <input type="text" id="chat-input" placeholder="Ask about flow state, focus tips..." required>
+                    <button type="submit" id="chat-send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Web App Main JS -->
+    <script src="app.js?v=6"></script>
+</body>
+</html>

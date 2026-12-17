@@ -1,0 +1,18 @@
+{
+  "name": "focus-shield-appium-tests",
+  "version": "1.0.0",
+  "description": "Node.js Appium 2 + UiAutomator2 + Mocha Android Mobile E2E Suite for FocusShield AI",
+  "main": "run_appium_e2e.js",
+  "scripts": {
+    "test": "mocha tests/**/*.spec.js --timeout 180000",
+    "appium": "appium --address 127.0.0.1 --port 4723 --relaxed-security",
+    "report": "node utilities/generateExcelReport.js"
+  },
+  "dependencies": {
+    "appium": "^2.11.5",
+    "exceljs": "^4.4.0",
+    "mocha": "^10.8.2",
+    "webdriverio": "^9.0.0"
+  },
+  "private": true
+}

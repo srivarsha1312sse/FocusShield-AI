@@ -1,0 +1,15 @@
+{
+  "name": "focus-shield-selenium-tests",
+  "version": "1.0.0",
+  "description": "Node.js Selenium WebDriver End-to-End Test Suite and Excel Analysis Report Generator for FocusShield AI Web Application",
+  "main": "run_selenium_e2e.js",
+  "scripts": {
+    "test": "node run_selenium_e2e.js",
+    "report": "node generate_excel_report.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.27.0"
+  },
+  "private": true
+}

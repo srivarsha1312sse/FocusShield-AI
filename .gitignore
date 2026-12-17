@@ -1,0 +1,55 @@
+# SQLite databases
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.db
+# Android local/build files
+local.properties
+google-services.json
+**/google-services.json
+*.apk
+*.aab
+.gradle/
+.idea/
+.kotlin/
+build/
+**/build/
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keystore
+*.jks
+secrets/
+credentials/
+
+# Dependencies
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Build files
+dist/
+build/
+.gradle/
+
+# IDE
+.idea/
+.vscode/
+
+# Logs
+*.log
+logs/
+
+# OS & Test outputs
+.DS_Store
+Thumbs.db
+test-results/
+playwright-report/

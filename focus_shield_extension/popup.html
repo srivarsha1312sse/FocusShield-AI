@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Focus Shield Blocker</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- FontAwesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+    <div class="popup-container">
+        <!-- Header Section -->
+        <header class="popup-header">
+            <div class="brand">
+                <i class="fa-solid fa-shield-halved brand-logo"></i>
+                <h1>Focus Shield</h1>
+            </div>
+            <span class="version">v1.0</span>
+        </header>
+
+        <!-- Main State Indicator -->
+        <section class="status-panel">
+            <div class="status-indicator-container">
+                <div id="status-glow" class="status-glow inactive"></div>
+                <div class="status-text">
+                    <span id="status-badge" class="badge inactive">SHIELD INACTIVE</span>
+                    <h2 id="status-title">Cognitive Shield Off</h2>
+                </div>
+            </div>
+            
+            <!-- Dynamic State Switch Toggle -->
+            <div class="switch-container">
+                <span class="toggle-label">Active Block</span>
+                <label class="switch">
+                    <input type="checkbox" id="shield-toggle">
+                    <span class="slider round"></span>
+                </label>
+            </div>
+        </section>
+
+        <!-- Blocklist Management -->
+        <section class="blocklist-section">
+            <h3><i class="fa-solid fa-ban"></i> Restricted Domains</h3>
+            
+            <form id="add-domain-form" class="add-form">
+                <input type="text" id="domain-input" placeholder="e.g., youtube.com" required autocomplete="off">
+                <button type="submit" id="btn-add"><i class="fa-solid fa-plus"></i></button>
+            </form>
+
+            <div class="domains-container">
+                <ul id="domains-list">
+                    <!-- Dynamic domains will be injected here -->
+                </ul>
+                <div id="empty-state" class="empty-state">
+                    <i class="fa-solid fa-globe"></i>
+                    <p>No websites restricted yet. Add domains above to block them during focus.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sync Note -->
+        <footer class="popup-footer">
+            <p><i class="fa-solid fa-rotate"></i> Synchronized with Focus Shield Web</p>
+        </footer>
+    </div>
+    
+    <script src="popup.js"></script>
+</body>
+</html>
