@@ -10,7 +10,7 @@
  *   before deploying the static web dashboard.
  */
 (function () {
-    var PRODUCTION_API_URL = 'https://YOUR_RENDER_BACKEND_URL';
+    var PRODUCTION_API_URL = 'https://focusshield-backend.onrender.com';
     var host = (window.location && window.location.hostname) || 'localhost';
     var isLocal =
         host === 'localhost' ||
