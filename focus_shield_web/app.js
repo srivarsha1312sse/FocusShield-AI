@@ -509,22 +509,94 @@ function syncExtensionBlocklist() {
     }));
 }
 
-function setTimerDuration(minutes) {
+function setTimerDuration(minutes, isCustom = false) {
     if (state.timer.status !== 'idle') return;
-    
+
+    state.timer.isCustom = Boolean(isCustom);
     state.timer.durationMinutes = minutes;
     state.timer.secondsRemaining = minutes * 60;
-    
+
     document.querySelectorAll('.btn-duration').forEach(btn => {
-        if (btn.textContent.includes(minutes + 'm')) {
-            btn.classList.add('active');
+        if (isCustom) {
+            btn.classList.toggle('active', btn.id === 'btn-duration-custom');
         } else {
-            btn.classList.remove('active');
+            btn.classList.toggle('active', btn.id !== 'btn-duration-custom' && btn.textContent.trim() === `${minutes}m`);
         }
     });
-    
+
+    if (!isCustom) {
+        const panel = document.getElementById('custom-duration-panel');
+        const errEl = document.getElementById('custom-duration-error');
+        if (panel) panel.classList.add('hidden');
+        if (errEl) {
+            errEl.textContent = '';
+            errEl.classList.add('hidden');
+        }
+    }
+
+    const labelEl = document.getElementById('timer-label');
+    if (labelEl) {
+        labelEl.textContent = isCustom ? `Custom Target (${minutes}m)` : 'Session Target';
+    }
+
     updateTimerDisplay();
     updateProgressRing(100);
+}
+
+function openCustomDuration() {
+    if (state.timer.status !== 'idle') return;
+
+    state.timer.isCustom = true;
+    document.querySelectorAll('.btn-duration').forEach(btn => {
+        btn.classList.toggle('active', btn.id === 'btn-duration-custom');
+    });
+
+    const panel = document.getElementById('custom-duration-panel');
+    const input = document.getElementById('custom-duration-input');
+    const errEl = document.getElementById('custom-duration-error');
+    if (panel) panel.classList.remove('hidden');
+    if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+    }
+    if (input) {
+        if (!input.value) {
+            input.value = String(state.timer.durationMinutes || 25);
+        }
+        input.focus();
+    }
+}
+
+function applyCustomDuration() {
+    if (state.timer.status !== 'idle') return false;
+
+    const input = document.getElementById('custom-duration-input');
+    const errEl = document.getElementById('custom-duration-error');
+    const raw = input ? input.value.trim() : '';
+
+    if (!raw || !/^\d+$/.test(raw)) {
+        if (errEl) {
+            errEl.textContent = 'Please enter a whole number between 1 and 180 minutes.';
+            errEl.classList.remove('hidden');
+        }
+        return false;
+    }
+
+    const minutes = parseInt(raw, 10);
+    if (Number.isNaN(minutes) || minutes < 1 || minutes > 180) {
+        if (errEl) {
+            errEl.textContent = 'Custom duration must be between 1 and 180 minutes.';
+            errEl.classList.remove('hidden');
+        }
+        return false;
+    }
+
+    if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+    }
+    setTimerDuration(minutes, true);
+    return true;
 }
 
 function updateTimerDisplay() {
@@ -557,6 +629,9 @@ function startTimer() {
     
     const wasPaused = state.timer.status === 'paused';
     if (state.timer.status === 'idle') {
+        if (state.timer.isCustom && !applyCustomDuration()) {
+            return;
+        }
         state.timer.startTime = new Date();
         state.timer.distractionsCount = 0;
         state.timer.secondsRemaining = state.timer.durationMinutes * 60;
@@ -574,6 +649,10 @@ function startTimer() {
     
     // Disable duration switches
     document.querySelectorAll('.btn-duration').forEach(btn => btn.disabled = true);
+    const customInput = document.getElementById('custom-duration-input');
+    const customApplyBtn = document.getElementById('btn-apply-custom-duration');
+    if (customInput) customInput.disabled = true;
+    if (customApplyBtn) customApplyBtn.disabled = true;
     
     // Broadcast status to socket room
     if (state.socket) {
@@ -683,8 +762,12 @@ function resetTimerUI() {
     
     // Enable duration switches
     document.querySelectorAll('.btn-duration').forEach(btn => btn.disabled = false);
-    
-    setTimerDuration(state.timer.durationMinutes);
+    const customInput = document.getElementById('custom-duration-input');
+    const customApplyBtn = document.getElementById('btn-apply-custom-duration');
+    if (customInput) customInput.disabled = false;
+    if (customApplyBtn) customApplyBtn.disabled = false;
+
+    setTimerDuration(state.timer.durationMinutes, Boolean(state.timer.isCustom));
 }
 
 async function saveSessionRecord(status) {

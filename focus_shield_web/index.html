@@ -14,7 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <!-- Socket.IO client -->
     <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
-    <link rel="stylesheet" href="style.css?v=5">
+    <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
     <!-- Background Glow Blobs for Futuristic Aesthetic -->
@@ -174,10 +174,18 @@
                             <!-- Timer Configuration & Controls -->
                             <div class="timer-settings">
                                 <div class="duration-selector">
-                                    <button class="btn-duration" onclick="setTimerDuration(15)">15m</button>
-                                    <button class="btn-duration active" onclick="setTimerDuration(25)">25m</button>
-                                    <button class="btn-duration" onclick="setTimerDuration(50)">50m</button>
-                                    <button class="btn-duration" onclick="setTimerDuration(90)">90m</button>
+                                    <button class="btn-duration" type="button" onclick="setTimerDuration(15)">15m</button>
+                                    <button class="btn-duration active" type="button" onclick="setTimerDuration(25)">25m</button>
+                                    <button class="btn-duration" type="button" onclick="setTimerDuration(50)">50m</button>
+                                    <button class="btn-duration" type="button" onclick="setTimerDuration(90)">90m</button>
+                                    <button id="btn-duration-custom" class="btn-duration" type="button" onclick="openCustomDuration()">Custom</button>
+                                </div>
+                                <div id="custom-duration-panel" class="custom-duration-panel hidden">
+                                    <div class="custom-duration-row">
+                                        <input type="number" id="custom-duration-input" min="1" max="180" step="1" placeholder="Custom mins (1–180)" aria-label="Custom focus duration in minutes" onkeydown="if(event.key==='Enter'){event.preventDefault();applyCustomDuration();}">
+                                        <button id="btn-apply-custom-duration" type="button" class="btn-apply-custom" onclick="applyCustomDuration()">Set</button>
+                                    </div>
+                                    <div id="custom-duration-error" class="custom-duration-error hidden"></div>
                                 </div>
                             </div>
 
@@ -449,6 +457,6 @@
 
     <!-- Web App Config & Main JS -->
     <script src="config.js?v=2"></script>
-    <script src="app.js?v=8"></script>
+    <script src="app.js?v=9"></script>
 </body>
 </html>
