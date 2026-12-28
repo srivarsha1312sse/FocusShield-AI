@@ -3,6 +3,17 @@ const User = require('../models/User');
 const { sequelize } = require('../config/db');
 const logger = require('../utils/logger');
 
+const AI_SERVICE_URL = (process.env.AI_SERVICE_URL || 'http://127.0.0.1:5001').replace(/\/+$/, '');
+
+function buildAiHeaders() {
+    const headers = { 'Content-Type': 'application/json' };
+    const secret = (process.env.AI_SERVICE_SECRET || '').trim();
+    if (secret) {
+        headers['X-AI-Secret'] = secret;
+    }
+    return headers;
+}
+
 // Generate Global Focus Leaderboard
 exports.getLeaderboard = async (req, res) => {
     try {
@@ -18,7 +29,7 @@ exports.getLeaderboard = async (req, res) => {
                 as: 'user',
                 attributes: ['name']
             }],
-            group: ['userId', 'user.id'],
+            group: ['userId', 'user.id', 'user.name'],
             order: [[sequelize.col('totalFocusMinutes'), 'DESC']],
             limit: 10
         });
@@ -73,9 +84,9 @@ exports.getAIPredictions = async (req, res) => {
         };
 
         // Fetch from Python AI Microservice
-        const response = await fetch('http://127.0.0.1:5001/predict', {
+        const response = await fetch(`${AI_SERVICE_URL}/predict`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildAiHeaders(),
             body: JSON.stringify(payload)
         });
 
@@ -130,9 +141,9 @@ Here is the user's current productivity data from their app usage:
 Use this data to give personalized advice if it is relevant to their question. If the user asks general questions, just give good productivity advice.`;
 
         // 3. Call Python AI Chat endpoint
-        const response = await fetch('http://127.0.0.1:5001/chat', {
+        const response = await fetch(`${AI_SERVICE_URL}/chat`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildAiHeaders(),
             body: JSON.stringify({
                 system_prompt: systemPrompt,
                 message: message
@@ -166,9 +177,9 @@ exports.getDashboardInsights = async (req, res) => {
         const payload = req.body;
         
         // Fetch from Python AI Microservice
-        const response = await fetch('http://127.0.0.1:5001/insights', {
+        const response = await fetch(`${AI_SERVICE_URL}/insights`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: buildAiHeaders(),
             body: JSON.stringify(payload)
         });
 

@@ -1,0 +1,10 @@
+# Copy this template to focus_shield/local.properties (gitignored; do NOT commit local.properties).
+sdk.dir=C\:\\Android\\Sdk
+
+# Reachable IPv4 of your development laptop on the same Wi-Fi (used by physical Android phones).
+# Run setup_network.ps1 from the repository root to auto-populate this value.
+focus.shield.lan.host=192.168.1.100
+focus.shield.lan.port=5000
+
+# Optional explicit backend override for release/custom environments (leave empty for automatic emulator/LAN selection):
+# focus.shield.api.url=https://api.your-domain.com/api/

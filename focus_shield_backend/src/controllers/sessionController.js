@@ -64,6 +64,16 @@ exports.syncSessions = async (req, res) => {
         }
 
         logger.info(`Focus Session Sync: Synced ${syncedCount} records for user: ${userId}`);
+        if (req.io && validatedSessions.length > 0) {
+            const latest = validatedSessions[validatedSessions.length - 1];
+            req.io.to(userId).emit('session_sync', {
+                userId,
+                status: latest.status,
+                duration: latest.duration,
+                syncedCount,
+                source: 'api'
+            });
+        }
         res.status(200).json({
             success: true,
             message: `Synchronized ${syncedCount} focus sessions successfully`,

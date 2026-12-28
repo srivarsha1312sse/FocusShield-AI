@@ -1,10 +1,12 @@
 package com.simats.focus_shield.di
 
+import com.simats.focus_shield.BuildConfig
 import com.simats.focus_shield.data.local.DataStoreManager
 import com.simats.focus_shield.data.remote.AnalyticsApiService
 import com.simats.focus_shield.data.remote.AuthApiService
 import com.simats.focus_shield.data.remote.SessionApiService
 import com.simats.focus_shield.network.AuthInterceptor
+import com.simats.focus_shield.network.NetworkEnvironment
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -20,8 +22,9 @@ import javax.inject.Singleton
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
 
-    // Loopback backend base URL; works via `adb reverse tcp:5000 tcp:5000` on both USB devices and emulators
-    private const val BASE_URL = "http://127.0.0.1:5000/api/"
+    @Provides
+    @Singleton
+    fun provideBaseUrl(): String = NetworkEnvironment.resolveBaseUrl()
 
     @Provides
     @Singleton
@@ -33,7 +36,11 @@ object NetworkModule {
     @Singleton
     fun provideLoggingInterceptor(): HttpLoggingInterceptor {
         return HttpLoggingInterceptor().apply {
-            level = HttpLoggingInterceptor.Level.BODY
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
         }
     }
 
@@ -54,9 +61,9 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideRetrofit(okHttpClient: OkHttpClient): Retrofit {
+    fun provideRetrofit(okHttpClient: OkHttpClient, baseUrl: String): Retrofit {
         return Retrofit.Builder()
-            .baseUrl(BASE_URL)
+            .baseUrl(baseUrl)
             .client(okHttpClient)
             .addConverterFactory(GsonConverterFactory.create())
             .build()

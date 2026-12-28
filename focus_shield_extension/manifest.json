@@ -9,12 +9,48 @@
     "tabs"
   ],
   "host_permissions": [
-    "<all_urls>"
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*",
+    "*://*.instagram.com/*",
+    "*://*.youtube.com/*",
+    "*://*.youtu.be/*",
+    "*://*.facebook.com/*",
+    "*://*.whatsapp.com/*",
+    "*://*.snapchat.com/*",
+    "*://*.x.com/*",
+    "*://*.twitter.com/*",
+    "*://*.reddit.com/*",
+    "*://*.netflix.com/*",
+    "*://*.discord.com/*",
+    "*://*.pinterest.com/*",
+    "*://*.telegram.org/*",
+    "*://*.t.me/*"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "web_accessible_resources": [
     {
       "resources": ["blocked.html"],
-      "matches": ["<all_urls>"]
+      "matches": [
+        "http://localhost:3000/*",
+        "http://127.0.0.1:3000/*",
+        "*://*.instagram.com/*",
+        "*://*.youtube.com/*",
+        "*://*.youtu.be/*",
+        "*://*.facebook.com/*",
+        "*://*.whatsapp.com/*",
+        "*://*.snapchat.com/*",
+        "*://*.x.com/*",
+        "*://*.twitter.com/*",
+        "*://*.reddit.com/*",
+        "*://*.netflix.com/*",
+        "*://*.discord.com/*",
+        "*://*.pinterest.com/*",
+        "*://*.telegram.org/*",
+        "*://*.t.me/*"
+      ]
     }
   ],
   "background": {

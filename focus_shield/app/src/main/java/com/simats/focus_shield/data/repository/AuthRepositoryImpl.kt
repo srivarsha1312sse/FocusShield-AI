@@ -8,6 +8,8 @@ import com.simats.focus_shield.data.remote.model.ForgotPasswordRequest
 import com.simats.focus_shield.data.remote.model.LoginRequest
 import com.simats.focus_shield.data.remote.model.RegisterRequest
 import com.simats.focus_shield.domain.repository.AuthRepository
+import com.simats.focus_shield.domain.repository.SessionRepository
+import com.simats.focus_shield.network.RealtimeSyncManager
 import kotlinx.coroutines.flow.Flow
 import org.json.JSONObject
 import java.io.IOException
@@ -18,7 +20,9 @@ import javax.inject.Singleton
 class AuthRepositoryImpl @Inject constructor(
     private val apiService: AuthApiService,
     private val dataStoreManager: DataStoreManager,
-    private val focusSessionDao: FocusSessionDao
+    private val focusSessionDao: FocusSessionDao,
+    private val sessionRepository: SessionRepository,
+    private val realtimeSyncManager: RealtimeSyncManager
 ) : AuthRepository {
 
     override fun getSessionToken(): Flow<String?> {
@@ -46,6 +50,8 @@ class AuthRepositoryImpl @Inject constructor(
                         email = body.user.email,
                         name = body.user.name
                     )
+                    realtimeSyncManager.ensureConnected()
+                    sessionRepository.fetchHistoryFromServer()
                     Result.success(body)
                 } else {
                     Result.failure(Exception(body.error ?: "Failed to validate credentials"))
@@ -73,6 +79,8 @@ class AuthRepositoryImpl @Inject constructor(
                         email = body.user.email,
                         name = body.user.name
                     )
+                    realtimeSyncManager.ensureConnected()
+                    sessionRepository.fetchHistoryFromServer()
                     Result.success(body)
                 } else {
                     Result.failure(Exception(body.error ?: "Registration failed"))
@@ -142,6 +150,7 @@ class AuthRepositoryImpl @Inject constructor(
             } catch (_: Exception) {
                 // Best-effort remote token revocation even if offline
             }
+            realtimeSyncManager.disconnect()
             dataStoreManager.clearAuthToken()
             focusSessionDao.deleteAllSessions()
             Result.success(Unit)

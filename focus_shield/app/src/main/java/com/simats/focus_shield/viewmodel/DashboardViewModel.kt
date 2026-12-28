@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.simats.focus_shield.domain.repository.AuthRepository
 import com.simats.focus_shield.domain.repository.SessionRepository
 import com.simats.focus_shield.domain.repository.AnalyticsRepository
+import com.simats.focus_shield.network.RealtimeSyncManager
 import com.simats.focus_shield.services.FocusTimerService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -41,7 +42,8 @@ class DashboardViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val sessionRepository: SessionRepository,
     private val analyticsRepository: AnalyticsRepository,
-    private val dataStoreManager: DataStoreManager
+    private val dataStoreManager: DataStoreManager,
+    private val realtimeSyncManager: RealtimeSyncManager
 ) : ViewModel() {
 
     val userName: StateFlow<String> = authRepository.getUserName()
@@ -91,8 +93,7 @@ class DashboardViewModel @Inject constructor(
         val completedRecent = recentSessions.filter { it.isCompleted }
         val abandonedRecent = recentSessions.filter { !it.isCompleted }
         
-        val sdf = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-        val streak = sessions.map { sdf.format(java.util.Date(it.startTime)) }.distinct().size
+        val streak = computeCurrentStreak(sessions)
         
         var score = 50.0f
         
@@ -121,7 +122,11 @@ class DashboardViewModel @Inject constructor(
     }
 
     fun checkPermissionAndFetch() {
+        realtimeSyncManager.ensureConnected()
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            sessionRepository.syncPendingSessions()
+            sessionRepository.fetchHistoryFromServer()
+
             val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
             val mode = appOps.checkOpNoThrow(
                 AppOpsManager.OPSTR_GET_USAGE_STATS,
@@ -156,13 +161,13 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             // Observe the history directly
             sessionRepository.getAllSessions().collect { sessions ->
-                _sessionsCompleted.value = sessions.filter { it.isCompleted }.size
-                val totalMins = sessions.sumOf { it.duration }
+                val completedSessions = sessions.filter { it.isCompleted }
+                _sessionsCompleted.value = completedSessions.size
+                val totalMins = completedSessions.sumOf { it.duration }
                 _totalTimeHours.value = totalMins / 60.0f
-                
-                // Simple streak (just count days with sessions. Simplified for mock)
-                val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                _focusStreak.value = sessions.map { sdf.format(Date(it.startTime)) }.distinct().size
+
+                // Synchronized streak logic matching web & backend (completed sessions only, consecutive local days ending today/yesterday)
+                _focusStreak.value = computeCurrentStreak(sessions)
                 
                 // Populate recent activities (up to 4)
                 val recentList = sessions.sortedByDescending { it.startTime }.take(4).map { session ->
@@ -187,6 +192,40 @@ class DashboardViewModel @Inject constructor(
                 fetchAiInsights()
             }
         }
+    }
+
+    private fun computeCurrentStreak(sessions: List<com.simats.focus_shield.data.local.entity.FocusSessionEntity>): Int {
+        val completed = sessions.filter { it.isCompleted }
+        if (completed.isEmpty()) return 0
+
+        val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+        val uniqueDays = completed
+            .map { dayFormat.format(Date(it.startTime)) }
+            .distinct()
+            .sortedDescending()
+
+        if (uniqueDays.isEmpty()) return 0
+
+        val cal = Calendar.getInstance()
+        val todayStr = dayFormat.format(cal.time)
+        cal.add(Calendar.DAY_OF_YEAR, -1)
+        val yesterdayStr = dayFormat.format(cal.time)
+
+        val latest = uniqueDays.first()
+        if (latest != todayStr && latest != yesterdayStr) return 0
+
+        var streak = 1
+        for (i in 0 until uniqueDays.size - 1) {
+            val d1 = dayFormat.parse(uniqueDays[i]) ?: break
+            val d2 = dayFormat.parse(uniqueDays[i + 1]) ?: break
+            val diffDays = Math.round((d1.time - d2.time).toDouble() / (24.0 * 60.0 * 60.0 * 1000.0)).toInt()
+            if (diffDays == 1) {
+                streak++
+            } else if (diffDays > 1) {
+                break
+            }
+        }
+        return streak
     }
 
     fun fetchAiInsights() {

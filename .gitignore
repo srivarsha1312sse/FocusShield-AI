@@ -48,6 +48,12 @@ build/
 *.log
 logs/
 
+# Backups and Quarantine Archives
+backups/
+backup_*/
+*_backup_*
+focus_shield_backend/backups/
+
 # OS & Test outputs
 .DS_Store
 Thumbs.db

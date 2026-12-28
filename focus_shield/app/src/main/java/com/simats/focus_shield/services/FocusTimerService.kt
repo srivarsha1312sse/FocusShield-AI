@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import com.simats.focus_shield.MainActivity
 import com.simats.focus_shield.data.local.entity.FocusSessionEntity
 import com.simats.focus_shield.domain.repository.SessionRepository
+import com.simats.focus_shield.network.RealtimeSyncManager
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,9 @@ class FocusTimerService : Service() {
 
     @Inject
     lateinit var sessionRepository: SessionRepository
+
+    @Inject
+    lateinit var realtimeSyncManager: RealtimeSyncManager
 
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var timerJob: Job? = null
@@ -87,6 +91,7 @@ class FocusTimerService : Service() {
         isTimerPaused.value = false
 
         startForeground(NOTIFICATION_ID, buildTimerNotification())
+        realtimeSyncManager.emitSessionUpdate("started", sessionTotalDurationMin, category)
         startTickerLoop()
     }
 
@@ -95,11 +100,13 @@ class FocusTimerService : Service() {
         isTimerPaused.value = true
         timerJob?.cancel()
         updateNotification()
+        realtimeSyncManager.emitSessionUpdate("paused", sessionTotalDurationMin, activeCategory.value)
     }
 
     private fun resumeFocusSession() {
         if (!isTimerActive.value || !isTimerPaused.value) return
         isTimerPaused.value = false
+        realtimeSyncManager.emitSessionUpdate("resumed", sessionTotalDurationMin, activeCategory.value)
         startTickerLoop()
     }
 
@@ -164,6 +171,11 @@ class FocusTimerService : Service() {
             )
             sessionRepository.insertSession(entity)
             sessionRepository.syncPendingSessions()
+            realtimeSyncManager.emitSessionUpdate(
+                if (isCompleted) "completed" else "abandoned",
+                durationMins.toInt(),
+                categoryText
+            )
             if (stopAfterSync) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()

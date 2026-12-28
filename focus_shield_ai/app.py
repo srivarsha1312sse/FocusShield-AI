@@ -3,7 +3,9 @@ from flask_cors import CORS
 import logging
 from dotenv import load_dotenv
 import os
+import hmac
 import json
+import os
 import re
 from groq import Groq
 
@@ -12,11 +14,74 @@ load_dotenv()
 # Initialize Groq client
 groq_client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b")
+GROQ_FALLBACK_MODELS = [
+    m.strip()
+    for m in os.environ.get(
+        "GROQ_FALLBACK_MODELS",
+        "openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-safeguard-20b"
+    ).split(",")
+    if m.strip()
+]
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
+    if o.strip()
+]
+AI_SERVICE_SECRET = os.environ.get("AI_SERVICE_SECRET", "").strip()
+
 app = Flask(__name__)
-CORS(app, origins=['http://localhost:3000', 'http://127.0.0.1:3000'])
+CORS(app, origins=ALLOWED_ORIGINS)
 
 # Configure basic logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+
+@app.before_request
+def verify_ai_service_secret():
+    if request.method == 'OPTIONS' or request.path == '/health':
+        return None
+    if AI_SERVICE_SECRET:
+        provided = request.headers.get("X-AI-Secret", "")
+        if not hmac.compare_digest(provided, AI_SERVICE_SECRET):
+            return jsonify({"success": False, "error": "Unauthorized AI service request"}), 401
+    return None
+
+
+def call_groq_with_fallback(messages, temperature=0.5):
+    models_to_try = [GROQ_MODEL]
+    for fb in GROQ_FALLBACK_MODELS:
+        if fb not in models_to_try:
+            models_to_try.append(fb)
+
+    last_error = None
+    for idx, model_name in enumerate(models_to_try):
+        try:
+            return groq_client.chat.completions.create(
+                messages=messages,
+                model=model_name,
+                temperature=temperature,
+            )
+        except Exception as err:
+            last_error = err
+            err_text = str(err).lower()
+            is_rate_limit = "429" in err_text or "rate_limit" in err_text or "rate limit" in err_text
+            if is_rate_limit and idx < len(models_to_try) - 1:
+                logging.warning(
+                    f"Groq model '{model_name}' hit rate limit (429); falling back to '{models_to_try[idx + 1]}'"
+                )
+                continue
+            raise
+    raise last_error
+
+
+@app.route('/health', methods=['GET'])
+def health_check():
+    return jsonify({
+        "status": "healthy",
+        "service": "focus_shield_ai",
+        "model": GROQ_MODEL,
+        "fallback_models": GROQ_FALLBACK_MODELS
+    }), 200
 
 @app.route('/predict', methods=['POST'])
 def predict_relapse():
@@ -69,7 +134,7 @@ def predict_relapse():
             }}
             """
 
-            chat_completion = groq_client.chat.completions.create(
+            chat_completion = call_groq_with_fallback(
                 messages=[
                     {
                         "role": "system",
@@ -80,7 +145,6 @@ def predict_relapse():
                         "content": prompt,
                     }
                 ],
-                model=GROQ_MODEL,
                 temperature=0.5,
             )
 
@@ -133,7 +197,7 @@ def chat_with_coach():
 
         logging.info(f"Received chat request: {message[:50]}...")
 
-        chat_completion = groq_client.chat.completions.create(
+        chat_completion = call_groq_with_fallback(
             messages=[
                 {
                     "role": "system",
@@ -144,7 +208,6 @@ def chat_with_coach():
                     "content": message,
                 }
             ],
-            model=GROQ_MODEL,
             temperature=0.7,
         )
 
@@ -192,12 +255,11 @@ def generate_insights():
         ]
         """
 
-        chat_completion = groq_client.chat.completions.create(
+        chat_completion = call_groq_with_fallback(
             messages=[
                 {"role": "system", "content": "You are a concise AI productivity coach. Output only raw valid JSON without markdown wrapping."},
                 {"role": "user", "content": prompt}
             ],
-            model=GROQ_MODEL,
             temperature=0.7,
         )
 
@@ -220,5 +282,7 @@ def generate_insights():
         return jsonify({"success": False, "insights": fallback, "message": "AI insights temporarily unavailable."}), 200
 
 if __name__ == '__main__':
-    # Bind to loopback only and disable interactive Werkzeug debugger
-    app.run(host='127.0.0.1', port=5001, debug=False)
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "5001"))
+    # Disable interactive Werkzeug debugger in all environments
+    app.run(host=host, port=port, debug=False)

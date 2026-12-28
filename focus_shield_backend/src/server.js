@@ -32,12 +32,19 @@ connectDB()
 const app = express();
 const server = http.createServer(app);
 
+const LAN_WEB_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}):3000$/;
+
 const allowedCorsOrigins = (process.env.CORS_ORIGINS
   ? process.env.CORS_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
   : ['http://localhost:3000', 'http://127.0.0.1:3000']);
 
 const corsOriginValidator = (origin, callback) => {
-  if (!origin || allowedCorsOrigins.includes(origin) || origin.startsWith('chrome-extension://')) {
+  if (
+    !origin ||
+    allowedCorsOrigins.includes(origin) ||
+    (!process.env.CORS_ORIGINS && LAN_WEB_ORIGIN_REGEX.test(origin)) ||
+    origin.startsWith('chrome-extension://')
+  ) {
     return callback(null, true);
   }
   return callback(null, false);
@@ -144,8 +151,10 @@ io.on('connection', (socket) => {
 
   // Focus Session sync events scoped to authenticated user's room only
   socket.on('focus_session_update', (data) => {
-    const payload = (data && typeof data === 'object') ? { ...data, userId: socket.userId } : { userId: socket.userId };
-    logger.info(`Session updated for user ${socket.userId}: ${payload.status}`);
+    const payload = (data && typeof data === 'object')
+      ? { ...data, userId: socket.userId, timestamp: new Date().toISOString() }
+      : { userId: socket.userId, timestamp: new Date().toISOString() };
+    logger.info(`Session updated for user ${socket.userId}: ${payload.status} (source=${payload.source || 'unknown'})`);
     socket.to(socket.userId).emit('session_sync', payload);
   });
 
@@ -174,12 +183,13 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start Server
-const PORT = process.env.PORT || 5000;
+// Start Server bound to all interfaces (0.0.0.0) so localhost, emulator, and LAN devices can connect
+const PORT = parseInt(process.env.PORT || '5000', 10);
+const HOST = process.env.HOST || '0.0.0.0';
 
-server.listen(PORT, () => {
+server.listen(PORT, HOST, () => {
   logger.info(
-    `Focus Shield Backend Server listening on port ${PORT} in ${process.env.NODE_ENV} mode.`
+    `Focus Shield Backend Server listening on ${HOST}:${PORT} in ${process.env.NODE_ENV} mode.`
   );
 });
 

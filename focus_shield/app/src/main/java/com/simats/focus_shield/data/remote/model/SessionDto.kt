@@ -3,6 +3,7 @@ package com.simats.focus_shield.data.remote.model
 import com.google.gson.annotations.SerializedName
 
 data class FocusSessionDto(
+    @SerializedName("id") val id: Int? = null,
     @SerializedName("startTime") val startTime: String,
     @SerializedName("endTime") val endTime: String,
     @SerializedName("duration") val duration: Int,

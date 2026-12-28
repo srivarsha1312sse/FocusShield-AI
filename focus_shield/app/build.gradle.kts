@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -22,6 +24,24 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        val localProps = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) f.inputStream().use { load(it) }
+        }
+        val lanHost = (project.findProperty("FOCUS_SHIELD_LAN_HOST") as String?)
+            ?: localProps.getProperty("focus.shield.lan.host")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "10.0.2.2"
+        val lanPort = (project.findProperty("FOCUS_SHIELD_LAN_PORT") as String?)
+            ?: localProps.getProperty("focus.shield.lan.port")?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "5000"
+        val apiOverride = (project.findProperty("API_BASE_URL") as String?)
+            ?: localProps.getProperty("focus.shield.api.url")?.trim()
+            ?: ""
+
+        buildConfigField("String", "EMULATOR_BASE_URL", "\"http://10.0.2.2:$lanPort/api/\"")
+        buildConfigField("String", "PHYSICAL_DEVICE_BASE_URL", "\"http://$lanHost:$lanPort/api/\"")
+        buildConfigField("String", "API_BASE_URL_OVERRIDE", "\"$apiOverride\"")
     }
 
     buildTypes {
@@ -42,6 +62,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {

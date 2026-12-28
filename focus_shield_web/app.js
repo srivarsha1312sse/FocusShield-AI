@@ -2,7 +2,11 @@
    Focus Shield - Core Application Logic
    ========================================================================== */
 
-const API_BASE = 'http://localhost:5000';
+const API_BASE = (() => {
+    if (window.FOCUS_SHIELD_API_URL) return window.FOCUS_SHIELD_API_URL;
+    const host = window.location.hostname || 'localhost';
+    return `http://${host}:5000`;
+})();
 
 // Global Application State
 const state = {
@@ -425,16 +429,32 @@ function initSocket() {
         // Listen to session synchronization broadcasts (from Android app or another window)
         state.socket.on('session_sync', (data) => {
             console.log('Real-time session update received:', data);
-            
-            if (data.status === 'started') {
+            const remoteStatus = (data && data.status) ? data.status : 'updated';
+
+            if (remoteStatus === 'started' || remoteStatus === 'resumed') {
                 notifyExtensionShield(true);
-    updateDistractionShieldBadge();
-            } else if (data.status === 'completed' || data.status === 'abandoned') {
+                updateDistractionShieldBadge();
+            } else if (remoteStatus === 'paused' || remoteStatus === 'completed' || remoteStatus === 'abandoned') {
                 notifyExtensionShield(false);
+                updateDistractionShieldBadge();
             }
-            
-            showAppNotification(`Sync Update: Focus Session status updated to "${data.status}" on linked device.`);
-            
+
+            const statusBadge = document.getElementById('timer-status-badge');
+            if (statusBadge && state.timer.status === 'idle') {
+                if (remoteStatus === 'started' || remoteStatus === 'resumed') {
+                    statusBadge.textContent = 'Focusing (Synced)';
+                    statusBadge.className = 'badge-status focusing';
+                } else if (remoteStatus === 'paused') {
+                    statusBadge.textContent = 'Paused (Synced)';
+                    statusBadge.className = 'badge-status paused';
+                } else if (remoteStatus === 'completed' || remoteStatus === 'abandoned') {
+                    statusBadge.textContent = 'Idle';
+                    statusBadge.className = 'badge-status idle';
+                }
+            }
+
+            showAppNotification(`Sync Update: Focus Session status updated to "${remoteStatus}" on linked device.`);
+
             // Reload historical data to reflect synced updates
             loadDashboardData();
         });
@@ -535,6 +555,7 @@ function startTimer() {
     const distractionBtn = document.getElementById('btn-timer-distraction');
     const statusBadge = document.getElementById('timer-status-badge');
     
+    const wasPaused = state.timer.status === 'paused';
     if (state.timer.status === 'idle') {
         state.timer.startTime = new Date();
         state.timer.distractionsCount = 0;
@@ -558,8 +579,9 @@ function startTimer() {
     if (state.socket) {
         state.socket.emit('focus_session_update', {
             userId: state.user.id,
-            status: 'started',
-            duration: state.timer.durationMinutes
+            status: wasPaused ? 'resumed' : 'started',
+            duration: state.timer.durationMinutes,
+            source: 'web'
         });
     }
     notifyExtensionShield(true);
@@ -584,6 +606,15 @@ function pauseTimer() {
     state.timer.status = 'paused';
     notifyExtensionShield(false);
     updateDistractionShieldBadge();
+
+    if (state.socket && state.user) {
+        state.socket.emit('focus_session_update', {
+            userId: state.user.id,
+            status: 'paused',
+            duration: state.timer.durationMinutes,
+            source: 'web'
+        });
+    }
     
     const startBtn = document.getElementById('btn-timer-start');
     const statusBadge = document.getElementById('timer-status-badge');
@@ -804,12 +835,9 @@ function calculateCurrentStreak(history) {
     
     let streakCount = 1;
     for (let i = 0; i < uniqueDates.length - 1; i++) {
-        const current = uniqueDates[i];
-        const next = uniqueDates[i+1];
-        
-        // Calculate difference in days
-        const diffTime = Math.abs(current - next);
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        const current = new Date(uniqueDates[i].getFullYear(), uniqueDates[i].getMonth(), uniqueDates[i].getDate());
+        const next = new Date(uniqueDates[i+1].getFullYear(), uniqueDates[i+1].getMonth(), uniqueDates[i+1].getDate());
+        const diffDays = Math.round((current - next) / (1000 * 60 * 60 * 24));
         
         if (diffDays === 1) {
             streakCount++;
@@ -819,6 +847,13 @@ function calculateCurrentStreak(history) {
     }
     return streakCount;
 }
+
+// Refresh dashboard when browser tab returns to foreground
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.token) {
+        loadDashboardData();
+    }
+});
 
 /* ==========================================================================
    AI Predictions & Relapse widgets

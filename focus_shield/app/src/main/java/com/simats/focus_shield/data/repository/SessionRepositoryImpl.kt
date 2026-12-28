@@ -87,8 +87,11 @@ class SessionRepositoryImpl @Inject constructor(
                         System.currentTimeMillis()
                     }
 
+                    val deterministicId = dto.id?.let { "srv_$it" }
+                        ?: "srv_${startMilli}_${endMilli}_${dto.duration}"
+
                     val entity = FocusSessionEntity(
-                        id = UUID.randomUUID().toString(),
+                        id = deterministicId,
                         category = "General",
                         startTime = startMilli,
                         endTime = endMilli,
