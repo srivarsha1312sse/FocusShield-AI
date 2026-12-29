@@ -52,17 +52,44 @@ class RealtimeSyncManager @Inject constructor(
         }
     }
 
-    private fun applyRemoteFocusState(status: String?, durationMinutes: Int = 25) {
+    private fun applyRemoteFocusState(
+        status: String?,
+        category: String = "Deep Work",
+        startedAtMs: Long = 0L,
+        endsAtMs: Long = 0L
+    ) {
         val normalized = status?.lowercase()?.trim()
         val isActive = normalized == "started" || normalized == "resumed" || normalized == "focusing"
         val isInactive = normalized == "paused" || normalized == "completed" || normalized == "abandoned" || normalized == "stopped" || normalized == "idle"
         if (isActive) {
+            // Do not activate if backend endsAt is already expired
+            if (endsAtMs > 0L && endsAtMs <= System.currentTimeMillis()) {
+                _remoteSessionStatus.value = null
+                FocusTimerService.isRemoteFocusActive.value = false
+                FocusTimerService.remoteEndsAtMs.value = 0L
+                if (!FocusTimerService.isTimerActive.value) {
+                    ActiveFocusStatePrefs.clear(context)
+                }
+                return
+            }
             _remoteSessionStatus.value = normalized
             FocusTimerService.isRemoteFocusActive.value = true
-            ActiveFocusStatePrefs.setState(context, true, normalized ?: "started", durationMinutes)
+            FocusTimerService.remoteCategory.value = category
+            if (endsAtMs > 0L) {
+                FocusTimerService.remoteEndsAtMs.value = endsAtMs
+            }
+            ActiveFocusStatePrefs.setRemoteState(
+                context = context,
+                active = true,
+                status = normalized ?: "started",
+                category = category,
+                startedAtMs = startedAtMs,
+                endsAtMs = endsAtMs
+            )
         } else if (isInactive) {
             _remoteSessionStatus.value = null
             FocusTimerService.isRemoteFocusActive.value = false
+            FocusTimerService.remoteEndsAtMs.value = 0L
             if (!FocusTimerService.isTimerActive.value) {
                 ActiveFocusStatePrefs.clear(context)
             }
@@ -76,7 +103,14 @@ class RealtimeSyncManager @Inject constructor(
                 val body = response.body()
                 val session = body?.session
                 if (body?.active == true && session != null && session.status != "paused") {
-                    applyRemoteFocusState(session.status, session.duration)
+                    val startedAtMs = ActiveFocusStatePrefs.parseIsoTimestampMs(session.startedAt)
+                    val endsAtMs = ActiveFocusStatePrefs.parseIsoTimestampMs(session.endsAt)
+                    applyRemoteFocusState(
+                        status = session.status,
+                        category = session.category ?: "Deep Work",
+                        startedAtMs = startedAtMs,
+                        endsAtMs = endsAtMs
+                    )
                 } else {
                     applyRemoteFocusState(session?.status ?: "idle")
                 }
@@ -112,11 +146,19 @@ class RealtimeSyncManager @Inject constructor(
             client.on("session_sync") { args ->
                 val payload = args.firstOrNull() as? JSONObject
                 val status = payload?.optString("status", "")?.takeIf { it.isNotBlank() }
-                val duration = payload?.optInt("duration", 25) ?: 25
+                val category = payload?.optString("category", "Deep Work")?.takeIf { it.isNotBlank() } ?: "Deep Work"
+                val startedAtMs = ActiveFocusStatePrefs.parseIsoTimestampMs(payload?.optString("startedAt", ""))
+                val endsAtMs = ActiveFocusStatePrefs.parseIsoTimestampMs(payload?.optString("endsAt", ""))
                 val source = payload?.optString("source", "unknown") ?: "unknown"
                 Log.i("RealtimeSyncManager", "Received session_sync: status=$status source=$source")
-                applyRemoteFocusState(status, duration)
+                applyRemoteFocusState(
+                    status = status,
+                    category = category,
+                    startedAtMs = startedAtMs,
+                    endsAtMs = endsAtMs
+                )
                 scope.launch {
+                    refreshActiveSessionFromServer()
                     sessionRepository.fetchHistoryFromServer()
                 }
             }
@@ -163,6 +205,7 @@ class RealtimeSyncManager @Inject constructor(
         activeToken = null
         _remoteSessionStatus.value = null
         FocusTimerService.isRemoteFocusActive.value = false
+        FocusTimerService.remoteEndsAtMs.value = 0L
         ActiveFocusStatePrefs.clear(context)
         try {
             socket?.off()

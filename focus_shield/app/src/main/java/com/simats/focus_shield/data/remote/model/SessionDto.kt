@@ -37,7 +37,9 @@ data class ActiveSessionDto(
     @SerializedName("status") val status: String,
     @SerializedName("duration") val duration: Int,
     @SerializedName("category") val category: String? = null,
-    @SerializedName("source") val source: String? = null
+    @SerializedName("source") val source: String? = null,
+    @SerializedName("startedAt") val startedAt: String? = null,
+    @SerializedName("endsAt") val endsAt: String? = null
 )
 
 data class ActiveSessionResponse(

@@ -106,8 +106,56 @@ fun BlockOverlayScreen(
     onAbandon: () -> Unit,
     onBypass: (Int) -> Unit
 ) {
-    val timeRemainingSec by FocusTimerService.timeRemainingSec.collectAsState()
-    val activeCategory by FocusTimerService.activeCategory.collectAsState()
+    val isLocalTimerActive by FocusTimerService.isTimerActive.collectAsState()
+    val localTimeRemainingSec by FocusTimerService.timeRemainingSec.collectAsState()
+    val localCategory by FocusTimerService.activeCategory.collectAsState()
+    val isRemoteFocusActive by FocusTimerService.isRemoteFocusActive.collectAsState()
+    val remoteEndsAtMs by FocusTimerService.remoteEndsAtMs.collectAsState()
+    val remoteCategory by FocusTimerService.remoteCategory.collectAsState()
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+
+    LaunchedEffect(isLocalTimerActive, isRemoteFocusActive, remoteEndsAtMs) {
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            val effectiveEndsAt = if (remoteEndsAtMs > 0L) {
+                remoteEndsAtMs
+            } else {
+                com.simats.focus_shield.data.local.ActiveFocusStatePrefs.getEndsAtMs(context)
+            }
+            if (!isLocalTimerActive && effectiveEndsAt > 0L && nowMs >= effectiveEndsAt) {
+                FocusTimerService.isRemoteFocusActive.value = false
+                FocusTimerService.remoteEndsAtMs.value = 0L
+                com.simats.focus_shield.data.local.ActiveFocusStatePrefs.clear(context)
+                (context as? android.app.Activity)?.finish()
+                break
+            }
+            delay(1000L)
+        }
+    }
+
+    val effectiveRemoteEndsAtMs = if (remoteEndsAtMs > 0L) {
+        remoteEndsAtMs
+    } else {
+        com.simats.focus_shield.data.local.ActiveFocusStatePrefs.getEndsAtMs(context)
+    }
+
+    val timeRemainingSec = if (isLocalTimerActive) {
+        localTimeRemainingSec
+    } else if ((isRemoteFocusActive || com.simats.focus_shield.data.local.ActiveFocusStatePrefs.isCurrentlyActive(context)) && effectiveRemoteEndsAtMs > 0L) {
+        ((effectiveRemoteEndsAtMs - nowMs) / 1000L).toInt().coerceAtLeast(0)
+    } else {
+        0
+    }
+
+    val activeCategory = if (isLocalTimerActive) {
+        localCategory
+    } else if (remoteCategory.isNotBlank()) {
+        remoteCategory
+    } else {
+        com.simats.focus_shield.data.local.ActiveFocusStatePrefs.getCategory(context)
+    }
 
     val minutes = timeRemainingSec / 60
     val seconds = timeRemainingSec % 60
@@ -120,7 +168,6 @@ fun BlockOverlayScreen(
     var isCustom by remember { mutableStateOf(false) }
     var customDurationText by remember { mutableStateOf("") }
     
-    val context = androidx.compose.ui.platform.LocalContext.current
     val dataStoreManager = remember(context) { com.simats.focus_shield.data.local.DataStoreManager(context) }
     val targetPledge by dataStoreManager.bypassPledge.collectAsState(initial = "I am choosing to break my limit")
 

@@ -54,6 +54,8 @@ class FocusTimerService : Service() {
         val isTimerActive = MutableStateFlow(false)
         val isTimerPaused = MutableStateFlow(false)
         val isRemoteFocusActive = MutableStateFlow(false)
+        val remoteEndsAtMs = MutableStateFlow(0L)
+        val remoteCategory = MutableStateFlow("Deep Work")
         val timeRemainingSec = MutableStateFlow(0)
         val activeCategory = MutableStateFlow("General")
         val currentSessionId = MutableStateFlow<String?>(null)
