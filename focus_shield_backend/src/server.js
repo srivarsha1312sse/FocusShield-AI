@@ -13,6 +13,8 @@ const jwt = require('jsonwebtoken');
 const { sequelize, connectDB } = require('./config/db');
 const logger = require('./utils/logger');
 const RevokedToken = require('./models/RevokedToken');
+require('./models/ActiveFocusSession');
+const { updateActiveSessionState } = require('./controllers/sessionController');
 
 const authRoutes = require('./routes/authRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
@@ -150,11 +152,16 @@ io.on('connection', (socket) => {
   });
 
   // Focus Session sync events scoped to authenticated user's room only
-  socket.on('focus_session_update', (data) => {
+  socket.on('focus_session_update', async (data) => {
     const payload = (data && typeof data === 'object')
       ? { ...data, userId: socket.userId, timestamp: new Date().toISOString() }
       : { userId: socket.userId, timestamp: new Date().toISOString() };
     logger.info(`Session updated for user ${socket.userId}: ${payload.status} (source=${payload.source || 'unknown'})`);
+    try {
+      await updateActiveSessionState(socket.userId, payload);
+    } catch (err) {
+      logger.error(`Failed persisting active session state: ${err.message}`);
+    }
     socket.to(socket.userId).emit('session_sync', payload);
   });
 

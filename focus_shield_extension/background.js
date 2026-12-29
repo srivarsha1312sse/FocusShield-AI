@@ -3,6 +3,8 @@
    ========================================================================== */
 
 const DEFAULT_BLOCKED_DOMAINS = ['instagram.com', 'youtube.com', 'facebook.com'];
+const DEFAULT_API_BASE = 'http://localhost:5000';
+const SYNC_ALARM_NAME = 'focus-sync-poll';
 
 const DOMAIN_ALIASES = {
     'youtube.com': ['youtu.be'],
@@ -11,16 +13,45 @@ const DOMAIN_ALIASES = {
     'telegram.org': ['t.me']
 };
 
-// Initialize rules on extension startup
+function ensureSyncAlarm() {
+    if (chrome.alarms) {
+        chrome.alarms.get(SYNC_ALARM_NAME, (existing) => {
+            if (!existing) {
+                try {
+                    chrome.alarms.create(SYNC_ALARM_NAME, { periodInMinutes: 0.5 });
+                } catch (_) {
+                    chrome.alarms.create(SYNC_ALARM_NAME, { periodInMinutes: 1 });
+                }
+            }
+        });
+    }
+}
+
+// Initialize rules and periodic backend sync on extension startup/install
 chrome.runtime.onInstalled.addListener(() => {
     console.log('Focus Shield Blocker extension installed.');
+    ensureSyncAlarm();
     updateBlockingRules();
+    syncSessionFromBackend();
 });
 
 chrome.runtime.onStartup.addListener(() => {
-    console.log('Browser started. Syncing focus rules...');
+    console.log('Browser started. Syncing focus rules from backend...');
+    ensureSyncAlarm();
     updateBlockingRules();
+    syncSessionFromBackend();
 });
+
+if (chrome.alarms) {
+    chrome.alarms.onAlarm.addListener((alarm) => {
+        if (alarm.name === SYNC_ALARM_NAME) {
+            syncSessionFromBackend();
+        }
+    });
+}
+
+// Ensure alarm is registered whenever service worker wakes up
+ensureSyncAlarm();
 
 // Catch already-open tabs, Service Worker cached navigations (e.g. YouTube), and SPA URL updates
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
@@ -33,20 +64,39 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     console.log('Message received in background worker:', message);
 
-    if (message.type === 'SHIELD_STATE_CHANGED') {
-        // Toggle shield state and apply rule changes
-        chrome.storage.local.set({ shieldActive: message.active }, () => {
+    if (message.type === 'AUTH_SYNC') {
+        const token = message.token || null;
+        const apiBase = message.apiBase ? String(message.apiBase).replace(/\/+$/, '') : DEFAULT_API_BASE;
+        if (!token) {
+            chrome.storage.local.set({ authToken: null, apiBase, shieldActive: false }, () => {
+                updateBlockingRules();
+                chrome.runtime.sendMessage({ type: 'STATUS_SYNCED', active: false, autoMode: true }).catch(() => {});
+            });
+        } else {
+            chrome.storage.local.set({ authToken: token, apiBase }, () => {
+                syncSessionFromBackend();
+            });
+        }
+    }
+    else if (message.type === 'FORCE_BACKEND_SYNC') {
+        syncSessionFromBackend().then((res) => {
+            if (sendResponse) sendResponse(res);
+        });
+        return true;
+    }
+    else if (message.type === 'SHIELD_STATE_CHANGED') {
+        // Manual fallback toggle when unauthenticated
+        chrome.storage.local.set({ shieldActive: Boolean(message.active) }, () => {
             updateBlockingRules();
         });
-    } 
+    }
     else if (message.type === 'BLOCKLIST_UPDATED') {
-        // Refresh blocklist items
         updateBlockingRules();
-    } 
+    }
     else if (message.type === 'FOCUS_STATUS_UPDATE') {
         // Automatic state toggle received from content script (Web Dashboard sync)
         console.log(`Focus status update received: ${message.active}`);
-        const updates = { shieldActive: message.active };
+        const updates = { shieldActive: Boolean(message.active) };
         let cleanDomains = null;
         if (Array.isArray(message.domains)) {
             cleanDomains = normalizeDomains(message.domains);
@@ -54,30 +104,89 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         chrome.storage.local.set(updates, () => {
             updateBlockingRules();
-            
-            // Broadcast the state change back to the popup if it's currently open
-            chrome.runtime.sendMessage({ type: 'STATUS_SYNCED', active: message.active }).catch(() => {
-                // Ignore error if popup is closed
-            });
+            chrome.runtime.sendMessage({ type: 'STATUS_SYNCED', active: Boolean(message.active) }).catch(() => {});
             if (cleanDomains !== null) {
                 chrome.runtime.sendMessage({ type: 'BLOCKLIST_SYNCED', domains: cleanDomains }).catch(() => {});
             }
         });
     }
     else if (message.type === 'SYNC_BLOCKLIST') {
-        // Sync selected apps & custom domains from Web Dashboard Manage Distractions page
         const cleanDomains = normalizeDomains(message.domains);
         console.log(`Blocklist sync received from Web Dashboard (${cleanDomains.length} domain(s))`);
         chrome.storage.local.set({ blockedDomains: cleanDomains }, () => {
             updateBlockingRules();
-            chrome.runtime.sendMessage({ type: 'BLOCKLIST_SYNCED', domains: cleanDomains }).catch(() => {
-                // Ignore error if popup is closed
-            });
+            chrome.runtime.sendMessage({ type: 'BLOCKLIST_SYNCED', domains: cleanDomains }).catch(() => {});
         });
     }
-    
-    return true; // Keep message channel open for async operations
+
+    return true;
 });
+
+async function syncSessionFromBackend() {
+    try {
+        const stored = await chrome.storage.local.get({
+            authToken: null,
+            apiBase: DEFAULT_API_BASE,
+            shieldActive: false,
+            blockedDomains: DEFAULT_BLOCKED_DOMAINS
+        });
+
+        if (!stored.authToken) {
+            return { synced: false, reason: 'unauthenticated' };
+        }
+
+        const headers = { 'Authorization': `Bearer ${stored.authToken}` };
+
+        const activeRes = await fetch(`${stored.apiBase}/api/sessions/active`, { method: 'GET', headers });
+        if (activeRes.status === 401 || activeRes.status === 403) {
+            // Token expired or revoked -> clear auth & release any stale blocking rules
+            await chrome.storage.local.set({ authToken: null, shieldActive: false });
+            await updateBlockingRules();
+            chrome.runtime.sendMessage({ type: 'STATUS_SYNCED', active: false }).catch(() => {});
+            return { synced: false, reason: 'unauthorized' };
+        }
+
+        let nextActive = stored.shieldActive;
+        if (activeRes.ok) {
+            const activeData = await activeRes.json();
+            nextActive = Boolean(activeData.active && activeData.session && activeData.session.status !== 'paused');
+        }
+
+        let nextDomains = stored.blockedDomains;
+        try {
+            const distRes = await fetch(`${stored.apiBase}/api/distractions`, { method: 'GET', headers });
+            if (distRes.ok) {
+                const distData = await distRes.json();
+                if (Array.isArray(distData.domains)) {
+                    nextDomains = normalizeDomains(distData.domains);
+                } else if (Array.isArray(distData.blocklist)) {
+                    nextDomains = normalizeDomains(distData.blocklist.map((b) => b.domain));
+                }
+            }
+        } catch (distErr) {
+            console.warn('Distractions fetch failed during background sync:', distErr);
+        }
+
+        const changed = (nextActive !== stored.shieldActive) ||
+            (JSON.stringify(nextDomains) !== JSON.stringify(stored.blockedDomains));
+
+        await chrome.storage.local.set({
+            shieldActive: nextActive,
+            blockedDomains: nextDomains
+        });
+
+        if (changed) {
+            await updateBlockingRules();
+            chrome.runtime.sendMessage({ type: 'STATUS_SYNCED', active: nextActive }).catch(() => {});
+            chrome.runtime.sendMessage({ type: 'BLOCKLIST_SYNCED', domains: nextDomains }).catch(() => {});
+        }
+
+        return { synced: true, active: nextActive };
+    } catch (err) {
+        console.warn('Backend focus sync failed (offline or server sleeping):', err);
+        return { synced: false, reason: 'network_error' };
+    }
+}
 
 function normalizeDomains(domains) {
     return [...new Set(

@@ -1,8 +1,14 @@
 package com.simats.focus_shield.network
 
+import android.content.Context
 import android.util.Log
+import com.simats.focus_shield.data.local.ActiveFocusStatePrefs
 import com.simats.focus_shield.data.local.DataStoreManager
+import com.simats.focus_shield.data.remote.SessionApiService
+import com.simats.focus_shield.data.remote.model.ActiveSessionRequest
 import com.simats.focus_shield.domain.repository.SessionRepository
+import com.simats.focus_shield.services.FocusTimerService
+import dagger.hilt.android.qualifiers.ApplicationContext
 import io.socket.client.IO
 import io.socket.client.Socket
 import kotlinx.coroutines.CoroutineScope
@@ -18,8 +24,10 @@ import javax.inject.Singleton
 
 @Singleton
 class RealtimeSyncManager @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val dataStoreManager: DataStoreManager,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val sessionApiService: SessionApiService
 ) {
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var socket: Socket? = null
@@ -37,9 +45,44 @@ class RealtimeSyncManager @Inject constructor(
                 return@launch
             }
             if (socket?.connected() == true && token == activeToken) {
+                refreshActiveSessionFromServer()
                 return@launch
             }
             connectWithToken(token)
+        }
+    }
+
+    private fun applyRemoteFocusState(status: String?, durationMinutes: Int = 25) {
+        val normalized = status?.lowercase()?.trim()
+        val isActive = normalized == "started" || normalized == "resumed" || normalized == "focusing"
+        val isInactive = normalized == "paused" || normalized == "completed" || normalized == "abandoned" || normalized == "stopped" || normalized == "idle"
+        if (isActive) {
+            _remoteSessionStatus.value = normalized
+            FocusTimerService.isRemoteFocusActive.value = true
+            ActiveFocusStatePrefs.setState(context, true, normalized ?: "started", durationMinutes)
+        } else if (isInactive) {
+            _remoteSessionStatus.value = null
+            FocusTimerService.isRemoteFocusActive.value = false
+            if (!FocusTimerService.isTimerActive.value) {
+                ActiveFocusStatePrefs.clear(context)
+            }
+        }
+    }
+
+    suspend fun refreshActiveSessionFromServer() {
+        try {
+            val response = sessionApiService.getActiveSession()
+            if (response.isSuccessful) {
+                val body = response.body()
+                val session = body?.session
+                if (body?.active == true && session != null && session.status != "paused") {
+                    applyRemoteFocusState(session.status, session.duration)
+                } else {
+                    applyRemoteFocusState(session?.status ?: "idle")
+                }
+            }
+        } catch (e: Exception) {
+            Log.w("RealtimeSyncManager", "Failed refreshing active session state: ${e.message}")
         }
     }
 
@@ -62,15 +105,17 @@ class RealtimeSyncManager @Inject constructor(
             val client = IO.socket(socketBaseUrl, options)
             client.on(Socket.EVENT_CONNECT) {
                 client.emit("register_device")
+                scope.launch {
+                    refreshActiveSessionFromServer()
+                }
             }
             client.on("session_sync") { args ->
                 val payload = args.firstOrNull() as? JSONObject
                 val status = payload?.optString("status", "")?.takeIf { it.isNotBlank() }
+                val duration = payload?.optInt("duration", 25) ?: 25
                 val source = payload?.optString("source", "unknown") ?: "unknown"
                 Log.i("RealtimeSyncManager", "Received session_sync: status=$status source=$source")
-                if (status != null) {
-                    _remoteSessionStatus.value = if (status == "completed" || status == "abandoned") null else status
-                }
+                applyRemoteFocusState(status, duration)
                 scope.launch {
                     sessionRepository.fetchHistoryFromServer()
                 }
@@ -98,12 +143,27 @@ class RealtimeSyncManager @Inject constructor(
                 put("source", "android")
             }
             socket?.emit("focus_session_update", payload)
+            try {
+                sessionApiService.setActiveSession(
+                    ActiveSessionRequest(
+                        status = status,
+                        duration = durationMinutes.coerceIn(1, 1440),
+                        category = category,
+                        source = "android"
+                    )
+                )
+            } catch (e: Exception) {
+                Log.w("RealtimeSyncManager", "Failed persisting active session over REST: ${e.message}")
+            }
         }
     }
 
     @Synchronized
     fun disconnect() {
         activeToken = null
+        _remoteSessionStatus.value = null
+        FocusTimerService.isRemoteFocusActive.value = false
+        ActiveFocusStatePrefs.clear(context)
         try {
             socket?.off()
             socket?.disconnect()

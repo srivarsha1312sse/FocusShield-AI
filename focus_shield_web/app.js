@@ -144,8 +144,11 @@ document.addEventListener('DOMContentLoaded', () => {
 // Re-sync extension state once extension content script signals readiness
 window.addEventListener('FocusShieldExtensionReady', () => {
     if (state.token) {
+        syncExtensionAuth(state.token);
         syncExtensionBlocklist();
         notifyExtensionShield(state.timer.status === 'focusing');
+    } else {
+        syncExtensionAuth(null);
     }
 });
 
@@ -187,6 +190,7 @@ function loginSuccess() {
     document.getElementById('ai-coach-chat').classList.remove('hidden');
     
     // Render Manage Distractions UI immediately and ensure blocking stays off while idle
+    syncExtensionAuth(state.token);
     renderManageDistractions();
     notifyExtensionShield(state.timer.status === 'focusing');
     
@@ -347,6 +351,7 @@ function handleLogout() {
     state.timer.intervalId = null;
     state.blocklist = [];
     state.blockedDomains = [];
+    syncExtensionAuth(null);
     notifyExtensionShield(false);
     updateDistractionShieldBadge();
     
@@ -492,6 +497,15 @@ function showAppNotification(message) {
    Web Focus Timer Controller
    ========================================================================== */
 
+function syncExtensionAuth(token) {
+    window.dispatchEvent(new CustomEvent('FocusShieldAuth', {
+        detail: {
+            token: token || null,
+            apiBase: API_BASE
+        }
+    }));
+}
+
 function notifyExtensionShield(active) {
     window.dispatchEvent(new CustomEvent('FocusShieldStatus', {
         detail: {
@@ -499,6 +513,26 @@ function notifyExtensionShield(active) {
             domains: state.blockedDomains
         }
     }));
+}
+
+async function syncActiveSessionWithBackend(status, duration) {
+    if (!state.token) return;
+    try {
+        await fetch(`${API_BASE}/api/sessions/active`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${state.token}`
+            },
+            body: JSON.stringify({
+                status,
+                duration: duration || state.timer.durationMinutes,
+                source: 'web'
+            })
+        });
+    } catch (err) {
+        console.warn('Active session status sync failed:', err);
+    }
 }
 
 function syncExtensionBlocklist() {
@@ -654,15 +688,17 @@ function startTimer() {
     if (customInput) customInput.disabled = true;
     if (customApplyBtn) customApplyBtn.disabled = true;
     
-    // Broadcast status to socket room
+    // Broadcast status to socket room & backend source of truth
+    const sessionStatus = wasPaused ? 'resumed' : 'started';
     if (state.socket) {
         state.socket.emit('focus_session_update', {
             userId: state.user.id,
-            status: wasPaused ? 'resumed' : 'started',
+            status: sessionStatus,
             duration: state.timer.durationMinutes,
             source: 'web'
         });
     }
+    syncActiveSessionWithBackend(sessionStatus, state.timer.durationMinutes);
     notifyExtensionShield(true);
     updateDistractionShieldBadge();
 
@@ -694,6 +730,7 @@ function pauseTimer() {
             source: 'web'
         });
     }
+    syncActiveSessionWithBackend('paused', state.timer.durationMinutes);
     
     const startBtn = document.getElementById('btn-timer-start');
     const statusBadge = document.getElementById('timer-status-badge');
@@ -739,6 +776,15 @@ function stopTimer() {
         state.timer.status = 'idle';
         notifyExtensionShield(false);
         updateDistractionShieldBadge();
+        if (state.socket && state.user) {
+            state.socket.emit('focus_session_update', {
+                userId: state.user.id,
+                status: 'abandoned',
+                duration: state.timer.durationMinutes,
+                source: 'web'
+            });
+        }
+        syncActiveSessionWithBackend('abandoned', state.timer.durationMinutes);
         
         saveSessionRecord('abandoned');
         resetTimerUI();
@@ -836,6 +882,7 @@ async function loadDashboardData() {
             loadHistoryDataset(),
             loadLeaderboard(),
             loadDistractions(),
+            loadActiveSessionState(),
         ]);
         
         // Compute Metrics using the history
@@ -850,6 +897,38 @@ async function loadDashboardData() {
         
     } catch(err) {
         console.error('Error rendering dashboard data:', err);
+    }
+}
+
+async function loadActiveSessionState() {
+    if (!state.token) return;
+    try {
+        const res = await fetch(`${API_BASE}/api/sessions/active`, {
+            method: 'GET',
+            headers: { 'Authorization': `Bearer ${state.token}` }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const isActive = Boolean(data.active && data.session && data.session.status !== 'paused');
+        if (state.timer.status === 'idle') {
+            notifyExtensionShield(isActive);
+            updateDistractionShieldBadge();
+            const statusBadge = document.getElementById('timer-status-badge');
+            if (statusBadge) {
+                if (isActive) {
+                    statusBadge.textContent = 'Focusing (Synced)';
+                    statusBadge.className = 'badge-status focusing';
+                } else if (data.session && data.session.status === 'paused') {
+                    statusBadge.textContent = 'Paused (Synced)';
+                    statusBadge.className = 'badge-status paused';
+                } else {
+                    statusBadge.textContent = 'Idle';
+                    statusBadge.className = 'badge-status idle';
+                }
+            }
+        }
+    } catch (err) {
+        console.warn('Could not load active session state:', err);
     }
 }
 

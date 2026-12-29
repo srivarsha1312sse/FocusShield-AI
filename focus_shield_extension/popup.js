@@ -9,17 +9,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     const domainsList = document.getElementById('domains-list');
     const emptyState = document.getElementById('empty-state');
     
-    // Load initial states from Chrome Storage
+    // Load initial states from Chrome Storage & trigger fresh backend sync
+    chrome.runtime.sendMessage({ type: 'FORCE_BACKEND_SYNC' }).catch(() => {});
+
     const data = await chrome.storage.local.get({
         blockedDomains: ['instagram.com', 'youtube.com', 'facebook.com'],
-        shieldActive: false
+        shieldActive: false,
+        authToken: null
     });
     
     let blockedDomains = data.blockedDomains;
     let shieldActive = data.shieldActive;
     
-    // Initialize Toggle Switch
+    // Initialize Toggle Switch (session-controlled when signed in)
     shieldToggle.checked = shieldActive;
+    if (data.authToken) {
+        shieldToggle.title = 'Controlled automatically by your active Focus Session';
+    }
     updateStatusUI(shieldActive);
     renderDomains(blockedDomains);
 

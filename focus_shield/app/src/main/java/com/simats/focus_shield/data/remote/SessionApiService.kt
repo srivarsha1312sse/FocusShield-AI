@@ -1,5 +1,7 @@
 package com.simats.focus_shield.data.remote
 
+import com.simats.focus_shield.data.remote.model.ActiveSessionRequest
+import com.simats.focus_shield.data.remote.model.ActiveSessionResponse
 import com.simats.focus_shield.data.remote.model.SessionHistoryResponse
 import com.simats.focus_shield.data.remote.model.SessionSyncRequest
 import com.simats.focus_shield.data.remote.model.SessionSyncResponse
@@ -17,4 +19,12 @@ interface SessionApiService {
 
     @GET("sessions/history")
     suspend fun getSessionHistory(): Response<SessionHistoryResponse>
+
+    @GET("sessions/active")
+    suspend fun getActiveSession(): Response<ActiveSessionResponse>
+
+    @POST("sessions/active")
+    suspend fun setActiveSession(
+        @Body request: ActiveSessionRequest
+    ): Response<ActiveSessionResponse>
 }

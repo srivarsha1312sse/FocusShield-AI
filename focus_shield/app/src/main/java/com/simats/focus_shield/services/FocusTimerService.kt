@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.simats.focus_shield.MainActivity
+import com.simats.focus_shield.data.local.ActiveFocusStatePrefs
 import com.simats.focus_shield.data.local.entity.FocusSessionEntity
 import com.simats.focus_shield.domain.repository.SessionRepository
 import com.simats.focus_shield.network.RealtimeSyncManager
@@ -52,6 +53,7 @@ class FocusTimerService : Service() {
         // Global observed flow states for ViewModels & Accessibility blockers
         val isTimerActive = MutableStateFlow(false)
         val isTimerPaused = MutableStateFlow(false)
+        val isRemoteFocusActive = MutableStateFlow(false)
         val timeRemainingSec = MutableStateFlow(0)
         val activeCategory = MutableStateFlow("General")
         val currentSessionId = MutableStateFlow<String?>(null)
@@ -89,6 +91,7 @@ class FocusTimerService : Service() {
         timeRemainingSec.value = sessionTotalDurationMin * 60
         isTimerActive.value = true
         isTimerPaused.value = false
+        ActiveFocusStatePrefs.setState(this, true, "started", sessionTotalDurationMin)
 
         startForeground(NOTIFICATION_ID, buildTimerNotification())
         realtimeSyncManager.emitSessionUpdate("started", sessionTotalDurationMin, category)
@@ -98,6 +101,7 @@ class FocusTimerService : Service() {
     private fun pauseFocusSession() {
         if (!isTimerActive.value || isTimerPaused.value) return
         isTimerPaused.value = true
+        ActiveFocusStatePrefs.setState(this, false, "paused", sessionTotalDurationMin)
         timerJob?.cancel()
         updateNotification()
         realtimeSyncManager.emitSessionUpdate("paused", sessionTotalDurationMin, activeCategory.value)
@@ -106,6 +110,7 @@ class FocusTimerService : Service() {
     private fun resumeFocusSession() {
         if (!isTimerActive.value || !isTimerPaused.value) return
         isTimerPaused.value = false
+        ActiveFocusStatePrefs.setState(this, true, "resumed", sessionTotalDurationMin)
         realtimeSyncManager.emitSessionUpdate("resumed", sessionTotalDurationMin, activeCategory.value)
         startTickerLoop()
     }
@@ -114,6 +119,7 @@ class FocusTimerService : Service() {
         if (!isTimerActive.value) return
         isTimerActive.value = false
         isTimerPaused.value = false
+        ActiveFocusStatePrefs.clear(this)
         timerJob?.cancel()
 
         // Persist session locally as abandoned, sync to backend, then stop foreground service
@@ -123,6 +129,7 @@ class FocusTimerService : Service() {
     private fun completeFocusSession() {
         isTimerActive.value = false
         isTimerPaused.value = false
+        ActiveFocusStatePrefs.clear(this)
         timerJob?.cancel()
 
         // Persist session locally as completed, sync to backend, then stop foreground service
@@ -281,6 +288,9 @@ class FocusTimerService : Service() {
         timerJob?.cancel()
         isTimerActive.value = false
         isTimerPaused.value = false
+        if (!isRemoteFocusActive.value) {
+            ActiveFocusStatePrefs.clear(this)
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

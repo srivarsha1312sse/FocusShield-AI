@@ -3,6 +3,7 @@ package com.simats.focus_shield.services
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
+import com.simats.focus_shield.data.local.ActiveFocusStatePrefs
 import com.simats.focus_shield.data.local.entity.BlockedAppRuleEntity
 import com.simats.focus_shield.domain.repository.AppRuleRepository
 import com.simats.focus_shield.ui.screens.focus.BlockOverlayActivity
@@ -34,6 +35,20 @@ class FocusAccessibilityService : AccessibilityService() {
     companion object {
         private const val PREFS_NAME = "FocusShieldBypass"
 
+        // Essential apps that must never be blocked for device safety
+        private val PROTECTED_PACKAGES = setOf(
+            "com.simats.focus_shield",
+            "com.android.settings",
+            "com.android.systemui",
+            "com.android.phone",
+            "com.android.server.telecom",
+            "com.google.android.dialer",
+            "com.android.dialer",
+            "com.android.emergency",
+            "com.bbk.launcher2",
+            "com.android.launcher3"
+        )
+
         fun getBypassExpiry(context: android.content.Context, packageName: String): Long {
             return context.getSharedPreferences(PREFS_NAME, android.content.Context.MODE_PRIVATE)
                 .getLong(packageName, 0L)
@@ -52,6 +67,11 @@ class FocusAccessibilityService : AccessibilityService() {
 
         val packageName = event.packageName?.toString() ?: return
 
+        // Safety guard: never block FocusShield, Settings, Emergency Dialer, or SystemUI
+        if (packageName == this.packageName || PROTECTED_PACKAGES.contains(packageName)) {
+            return
+        }
+
         // Dynamic rule check
         val rule = activeRules[packageName] ?: return
 
@@ -61,7 +81,9 @@ class FocusAccessibilityService : AccessibilityService() {
             return // Allowed to bypass!
         }
 
-        val isTimerActive = FocusTimerService.isTimerActive.value && !FocusTimerService.isTimerPaused.value
+        val isTimerActive = (FocusTimerService.isTimerActive.value && !FocusTimerService.isTimerPaused.value) ||
+            FocusTimerService.isRemoteFocusActive.value ||
+            ActiveFocusStatePrefs.isCurrentlyActive(this)
         
         var limitExceeded = false
         if (!isTimerActive) {
